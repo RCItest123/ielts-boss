@@ -2632,7 +2632,7 @@ function lifeAnn(){if(window.BZ_APP||unlocked||gamePass||rawStore.get('paidSeen'
 setTimeout(lifeAnn,3500);
 /* 一年訂閱方案特價倒數公告（12/3 00:00–12/5 23:59，台灣時間）：免費用戶每天跳一次，跟終身版公告同樣規則（不跳給付費／第一次來的人） */
 const YEAR_ANN_START=Date.parse('2026-12-03T00:00:00+08:00');
-function yearAnn(){const n=Date.now();if(window.BZ_APP||unlocked||gamePass||rawStore.get('paidSeen',0)||n<YEAR_ANN_START||n>YEAR_PROMO_END||firstVisit||rawStore.get('yearAnnDay','')===dkey())return;if(!modal.hidden||document.querySelector('.tq-ov')){setTimeout(yearAnn,4000);return}
+function yearAnn(){const n=Date.now();if(window.BZ_APP||unlocked||gamePass||rawStore.get('paidSeen',0)||n<YEAR_ANN_START||n>YEAR_PROMO_END||firstVisit||window.__tqAnnShown||rawStore.get('yearAnnDay','')===dkey())return;if(!modal.hidden||document.querySelector('.tq-ov')){setTimeout(yearAnn,4000);return}
   if(hasSbHint()&&!yearAnn.w){yearAnn.w=1;setTimeout(yearAnn,6000);return}
   rawStore.set('yearAnnDay',dkey());gcEvent('year-ann','年票倒數公告');
   const left=Math.round((Date.parse('2026-12-05T00:00:00+08:00')-Date.parse(dkey()+'T00:00:00+08:00'))/864e5);
@@ -3392,7 +3392,12 @@ TQ_ADAPTER.makeQs=n=>{
     out.push({s:'',e:en.replace(new RegExp('\\b'+k+'\\b','i'),'___').replace(/\b(a|an) ___/gi,(m,a)=>(a[0]==='A'?'A':'a')+'(n) ___'),o:[k,...ds],z:(d.z||[]).slice(0,2).join('、'),x:d.e[0][1]||''})}
   return out};
 GM_GAMES.splice(1,0,{id:'toeicquiz',ic:'測',name:'多益單字小健檢<span class="gm-hot gm-new">新</span>',desc:'從多益字庫隨機出 10 題填空，2 分鐘看你的多益單字程度，答錯的字一鍵加入生字本・免費、不扣試玩次數'});
-document.addEventListener('click',e=>{const t=e.target.closest('[data-gopen="toeicquiz"]');if(!t)return;e.stopPropagation();e.preventDefault();TQ_open()},true);
+document.addEventListener('click',e=>{const t=e.target.closest('[data-gopen="toeicquiz"]');if(!t)return;e.stopPropagation();e.preventDefault();if(!modal.hidden&&t.closest('#modal'))closeModal();if(t.hasAttribute('data-tqann'))gcEvent('toeic-quiz-ann-go','新功能通知：開始測驗');TQ_open()},true);
+/* 新功能通知：既有用戶（不是第一次來）跳一次；當次已有其他視窗就改下次再跳 */
+function tqAnn(){try{if(firstVisit||TQ_Q||window.__mvWait||rawStore.get('tqAnn',0)||document.querySelector('.tq-ov')||!modal.hidden)return;
+  rawStore.set('tqAnn',1);window.__tqAnnShown=1;gcEvent('toeic-quiz-ann','新功能通知：多益單字小測驗');
+  openModal(`<span class="kicker">新功能上線</span><h2>多益單字小測驗</h2><p>從多益字庫隨機出 10 題填空，2 分鐘測出你的多益單字程度。答錯的字一鍵加入生字本，測完再推薦你從哪個系列讀起。</p><p class="pricenote" style="margin:0">免費、不扣遊戲試玩次數。之後在首頁和遊戲間都找得到。</p><div class="acts"><button class="btn" data-gopen="toeicquiz" data-tqann>馬上測測看</button><button class="linkbtn" data-close style="align-self:center">下次再說</button></div>`)}catch(e){}}
+setTimeout(tqAnn,2500);
 const TQ_Q=(()=>{try{return new URLSearchParams(location.search).get('quiz')==='toeic'}catch(e){return false}})();
 /* TQ_MOD_END */
 function growTest(){openModal(`<span class="kicker">測試工具</span><h2>只有測試版看得到</h2>
@@ -3720,7 +3725,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261203a',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261203b',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
