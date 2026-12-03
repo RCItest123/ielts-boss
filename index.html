@@ -3244,14 +3244,14 @@ function base(w){return w}
 
 var LEVEL = [
  {max:4, title:'先把多益基礎字補起來',
-  why:'這 10 題都是多益常考字，現在錯得多很正常。建議先從「經典多益」開始，一天讀一篇，每篇一段霸總劇情、單字量不多，讀完再回來測一次，看看自己進步幾題。',
+  why:'這些都是多益常考字，現在錯得多很正常。先讀一篇「經典多益」，單字就藏在霸總劇情裡，讀完自然記住。',
   go:[['classic','去讀「經典多益」']]},
  {max:7, title:'多益有底子了，可以再往上走',
-  why:'常見的多益字大多難不倒你，錯的多半是比較進階的字。想穩穩衝多益高分，就繼續讀「多益重生」，劇情快、反轉多，把半熟的字讀到熟；想挑戰更學術的字，也可以試試雅思。',
-  go:[['rebirth','繼續讀「多益重生」'],['ielts','試試「雅思」']]},
+  why:'常見的多益字難不倒你，錯的多半是進階字。讀一篇「多益重生」，劇情快、反轉多，把半熟的字讀到熟。',
+  go:[['rebirth','繼續讀「多益重生」'],['ielts','改試「雅思」']]},
  {max:10,title:'多益單字應該算熟了',
-  why:'這 10 題對你來說挑戰不大。要不要試試雅思？雅思的字更偏學術、抽象，一樣藏在霸總劇情裡，換個難度繼續練。想先把多益練到滿分，也可以讀「多益連載」。',
-  go:[['ielts','試試「雅思」'],['serial','繼續讀「多益連載」']]}
+  why:'這 10 題對你來說挑戰不大。換個難度：雅思的字更學術，一樣藏在霸總劇情裡，現在就讀一篇試試。',
+  go:[['ielts','試試「雅思」'],['serial','改讀「多益連載」']]}
 ];
 
 function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
@@ -3282,6 +3282,11 @@ function css(){
   '.tq-ex{margin:12px 0 0;font-size:14px;padding:8px 10px;border-left:3px solid #9E2B3A;background:#FFF8DC}'+
   '.tq-btn{display:block;width:100%;margin-top:12px;font:700 16px "Noto Sans TC",sans-serif;padding:12px;border:0;border-radius:4px;background:#1F2A44;color:#fff;cursor:pointer}'+
   '.tq-btn.sub{background:#fff;color:#1F2A44;border:1px solid #1F2A44}'+
+  '.tq-cta{display:flex;align-items:center;gap:12px;width:100%;margin-top:16px;padding:16px 16px;border:0;border-radius:10px;background:#9E2B3A;color:#fff;text-align:left;cursor:pointer;box-shadow:0 10px 22px -10px rgba(158,43,58,.75);font-family:"Noto Sans TC",sans-serif}'+
+  '.tq-cta b{display:block;font-size:18px;line-height:1.35}.tq-cta small{display:block;font-size:13px;opacity:.92;margin-top:3px;line-height:1.45}.tq-cta i{margin-left:auto;font-style:normal;font-size:28px;line-height:1}'+
+  '.tq-saved{font-size:13px;color:#2E6B4F;margin:6px 0 0}'+
+  '.tq-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;margin-top:16px}'+
+  '.tq-links button{border:0;background:none;padding:6px 2px;font:400 13px "Noto Sans TC",sans-serif;color:#6B7385;text-decoration:underline;cursor:pointer}'+
   '.tq-ws{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}'+
   '.tq-ws span{font:italic 700 15px Georgia,serif;background:linear-gradient(transparent 55%,#FFE27A 55%);padding:0 4px}'+
   '.tq-ws small{font:400 12px "Noto Sans TC",sans-serif;font-style:normal;color:#6B7385;margin-left:2px}'+
@@ -3335,18 +3340,18 @@ function result(){
   h.push({d:Date.now(),s:S.score});TQ_ADAPTER.set('tqHist',JSON.stringify(h.slice(-20)));
   gc('toeic-quiz-done-'+S.score);
   try{if(window.fbq)fbq('trackCustom','ToeicQuizDone',{score:S.score})}catch(e){}
+  var savedN=0;S.missed.forEach(function(m){try{if(TQ_ADAPTER.addWord(base(m.o[0]),m.z))savedN++}catch(e){}});
+  var main=lv.go[0],ttl='';try{ttl=TQ_ADAPTER.storyTitle?TQ_ADAPTER.storyTitle(main[0])||'':''}catch(e){}
   var b=root.querySelector('.tq-body');
   b.innerHTML='<div class="tq-meta"><span>健檢完成</span><span>答對 '+S.score+' / 10</span></div><div class="tq-bar"><i style="width:100%"></i></div>'+
    '<h3>'+lv.title+'</h3><p>'+lv.why+'</p>'+
    (prev?'<p class="tq-prev">上次答對 '+prev.s+' 題'+(S.score>prev.s?'，這次進步了 '+(S.score-prev.s)+' 題。':S.score===prev.s?'，和上次一樣。':'。')+'</p>':'')+
    (S.missed.length?'<p style="margin:10px 0 0;font-size:14px">這次沒答對：</p><div class="tq-ws">'+S.missed.map(function(m){return '<span>'+esc(base(m.o[0]))+'<small>'+esc(m.z)+'</small></span>'}).join('')+'</div>'+
-     '<button type="button" class="tq-btn sub" id="tq-add">把這 '+S.missed.length+' 個字加入生字本</button>':'<p>全對，霸總對你刮目相看。</p>')+
-   lv.go.map(function(g,i){return '<button type="button" class="tq-btn'+(i?' sub':'')+'" data-tqgo="'+g[0]+'">'+g[1]+'</button>'}).join('')+
-   '<button type="button" class="tq-btn sub" id="tq-share">分享測驗連結</button>'+
-   '<button type="button" class="tq-btn sub" id="tq-again">再測一次</button>';
-  var add=b.querySelector('#tq-add');
-  if(add)add.onclick=function(){var ok=0;S.missed.forEach(function(m){if(TQ_ADAPTER.addWord(base(m.o[0]),m.z))ok++});
-    add.disabled=true;add.textContent=ok?'已加入 '+ok+' 個字':'加入失敗，請稍後再試';TQ_ADAPTER.toast(ok?'已加入生字本':'加入失敗');};
+     (savedN?'<p class="tq-saved">✓ 這 '+savedN+' 個字已幫你收進生字本</p>':''):'<p>全對，霸總對你刮目相看。</p>')+
+   '<button type="button" class="tq-cta" data-tqread="'+main[0]+'"><span><b>'+(S.missed.length?'用一篇霸總故事把字記起來':'現在就讀一篇霸總故事')+'</b><small>'+(ttl?'《'+esc(ttl)+'》・':'')+'免費・約 3 分鐘</small></span><i aria-hidden="true">›</i></button>'+
+   '<div class="tq-links">'+lv.go.slice(1).map(function(g){return '<button type="button" data-tqgo="'+g[0]+'">'+g[1]+'</button>'}).join('')+
+   '<button type="button" id="tq-again">再測一次</button><button type="button" id="tq-share">分享測驗</button></div>';
+  b.querySelector('[data-tqread]').onclick=function(){gc('toeic-quiz-read-'+main[0]);close();if(TQ_ADAPTER.openStory)TQ_ADAPTER.openStory(main[0]);else TQ_ADAPTER.openTrack(main[0])};
   b.querySelectorAll('[data-tqgo]').forEach(function(x){x.onclick=function(){var k=x.getAttribute('data-tqgo');gc('toeic-quiz-open-'+k);close();TQ_ADAPTER.openTrack(k)}});
   b.querySelector('#tq-share').onclick=share;
   b.querySelector('#tq-again').onclick=open;
@@ -3375,6 +3380,12 @@ TQ_ADAPTER.get=k=>rawStore.get(k,null);
 TQ_ADAPTER.set=(k,v)=>rawStore.set(k,v);
 TQ_ADAPTER.addWord=(w,z)=>{try{const k=norm(w),it={w,s:null,t:Date.now()};if(TRACKS[track]&&TRACKS[track].exam==='多益'){if(!saved[k])saved[k]=it;storeSaved();updCnt()}else{for(const x of svTracks('toeic')){const key=x+'.saved',o=rawStore.get(key,{})||{};if(!o[k]){o[k]=it;rawStore.set(key,o)}}}cramAdd([[w,z]]);return true}catch(e){return false}};
 TQ_ADAPTER.openTrack=key=>{const t={classic:'toeic',rebirth:'rebirthtoeic',serial:'serial',ielts:'ielts'}[key];if(!t||!TRACKS[t])return;loadTrack(t);go('list');window.scrollTo(0,0)};
+const TQ_TK={classic:'toeic',rebirth:'rebirthtoeic',serial:'serial',ielts:'ielts'};
+const tqPick=t=>{const T=TRACKS[t];if(!T)return null;const rd=rawStore.get(t==='ielts'?'read':t+'.read',{})||{};const R=T.stories.filter(x=>x.paras);return R.find(x=>!rd[x.id])||R[0]||null};
+TQ_ADAPTER.storyTitle=key=>{const st=tqPick(TQ_TK[key]);return st?st.title:''};
+/* 測驗結果的主按鈕：直接打開推薦系列裡第一篇還沒讀的故事（學習版），不經過書架 */
+TQ_ADAPTER.openStory=key=>{const t=TQ_TK[key],st=tqPick(t);if(!st){TQ_ADAPTER.openTrack(key);return}loadTrack(t);
+  if(!isLocked(byId[st.id])&&canRead(st.id)){noteRead(st.id);go('read',{id:st.id,mode:'learn',from:'list'})}else go('intro',{id:st.id,from:'list'});window.scrollTo(0,0)};
 window.TQ_SHARE_BASE=GROW_BASE;
 /* 從網站多益字庫（D2）隨機出題：例句含原形單字才用，干擾選項取同詞性的多益字 */
 let TQ_POOL=null;
@@ -3725,7 +3736,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261203c',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261203d',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
