@@ -1061,6 +1061,7 @@ function renderHome(){
   const demo=firstSentence((()=>{const R=S.filter(x=>x.paras);return R[2]||R[0]||TRACKS.toeic.stories[0]})());
   const cont=last&&byId[last.id]&&last.id!==tid&&!readSet[last.id]?`<button class="continue" data-go-intro="${last.id}"><span class="no">${String(last.id).padStart(2,'0')}</span><div><span class="eyebrow">繼續閱讀</span><strong>${esc(byId[last.id].title)}</strong></div></button>`:'';
   app.innerHTML=`<div class="view">
+  ${loyalBanner()}
   <section class="hero">
     <div class="brandrow"><div class="brand">${ICON.heart}${esc(TRACKS[track].name)}</div><div class="brandacts">${GEAR}${hasSbHint()?'<button class="loginbtn" data-account>帳號</button>':'<button class="loginbtn" data-loginwhy>登入</button>'}${typeBtn()}</div></div>
     <h1 class="bossline">${Q().hi1}</h1>
@@ -1751,6 +1752,27 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-pfr]');if(
 window.addEventListener('pageshow',e=>{if(e.persisted)setTimeout(payTryCheck,800)});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(payTryCheck,800)});
 {const st=document.createElement('style');st.textContent='.pfr-list{display:flex;flex-direction:column;gap:8px;width:100%}.pfr-list .btn{width:100%}';document.head.appendChild(st)}
+/* 2026-12-05：上次付款沒完成的提醒。下單後沒付成功的人，之後再進站時提醒一次「換個方式再試一次」。
+   條件：下單超過 30 分鐘、7 天內、還是免費版；每天最多一次、同一筆訂單最多 3 次；登入中會先向伺服器確認真的沒付款。 */
+async function payMissCheck(tries){try{let m=rawStore.get('payMiss',null);
+  /* 這個版本上線前就下過單的人：用上一筆訂單編號補一次（只有登入中、伺服器確認沒付款才會提醒） */
+  if(!m&&!unlocked&&!rawStore.get('payMissInit',0)){rawStore.set('payMissInit',1);const lo=rawStore.get('lastOrder','');if(lo){m={no:lo,plan:'pass_year',at:Date.now()-31*60e3,n:0,day:'',old:1};rawStore.set('payMiss',m)}}
+  if(!m||!m.no)return;const age=Date.now()-(m.at||0);
+  if(unlocked||age>7*864e5||(m.n||0)>=3){rawStore.set('payMiss',null);return}
+  if(age<30*60e3||m.day===dkey()||PAID_NO||window.BZ_APP||GROW_TEST)return;
+  if(!modal.hidden||document.querySelector('.tq-ov')||['read','games','quiz'].includes(state.view)){if((tries||0)<8)setTimeout(()=>payMissCheck((tries||0)+1),8000);return}
+  let sure=false;if(hasSbHint()){try{await sbInit();if(sbUser){const {data:d}=await sb.rpc('my_order',{p_trade_no:m.no});if(d&&d.status==='paid'){rawStore.set('payMiss',null);return}if(d&&d.status)sure=true}}catch(e){}}
+  if(m.old&&!sure)return;
+  if(!modal.hidden||unlocked)return;
+  rawStore.set('payMiss',Object.assign({},m,{n:(m.n||0)+1,day:dkey()}));gcEvent('payretry-show','上次付款沒完成提醒');
+  const ly=m.plan==='loyal'&&loyalOn(),price=ly?loyalPrice():SUB.year.price;
+  openModal(`<span class="kicker">付款還沒完成</span><h2>上次付款沒完成？<br>換個方式再試一次</h2>
+   <p>上次的訂單沒有付款成功，所以還沒開通。大部分情況換個方式就會過：</p>
+   <ul class="paylist"><li><b>換一張信用卡</b>，或請發卡銀行開通網路交易</li><li><b>驗證簡訊沒收到</b>：等 1–2 分鐘，並確認是銀行登記的手機號碼</li><li><b>換個瀏覽器</b>：改用 Safari／Chrome，或用電腦再付一次</li></ul>
+   <div class="acts">${ly?`<button class="btn" data-loyalpay="retry" data-payretry>再試一次・終身版 NT$${price}</button>`:`<button class="btn" data-subpay="year" data-payretry>再試一次・一年方案 NT$${price}</button>`}<button class="btn ghost" data-payreport data-payretry="report">還是付不了，回報給我們</button><button class="linkbtn" data-close style="align-self:center">先不用</button></div>
+   <p class="pricenote" style="margin:0">不會重複扣款：沒付成功的訂單不會收費。</p>`)}catch(e){}}
+document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-payretry]');if(b)gcEvent(b.dataset.payretry==='report'?'payretry-report':'payretry-go',b.dataset.payretry==='report'?'付款提醒：回報問題':'付款提醒：再試一次')},true);
+setTimeout(()=>payMissCheck(0),7000);
 /* 付款成功後問一題「從哪裡知道我們」（2026-11-26）：等成功視窗關掉再問，每筆訂單只問一次 */
 const HEARD=[['threads_ad','Threads 廣告（有「贊助」字樣）'],['threads_post','Threads 貼文／別人分享'],['ig','Instagram'],['fb','Facebook'],['friend','朋友推薦'],['search','Google 搜尋'],['line','LINE 分享'],['other','其他']];
 function heardAsk(no){if(!no||rawStore.get('heardNo','')===no)return;const t0=Date.now();
@@ -1762,30 +1784,70 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-heard]');i
   gcEvent('heard-'+k,'從哪裡知道：'+k);try{sb.rpc('pay_heard_add',{p_trade_no:no,p_answer:k}).then(()=>{},()=>{})}catch(_){}closeModal();toast('謝謝你的回覆！')});
 /* ---------- 2026-12-04：老讀者專屬優惠（LOYAL_MOD）----------
    累計來到第 3 天的免費用戶：終身全功能 399、個人倒數 24 小時；資格、倒數起點與價格都由伺服器決定（RPC loyal_peek）。
-   伺服器開關沒開、或這台裝置沒資格時，這段完全不會顯示任何東西。手機 App、付費用戶一律不顯示。 */
+   伺服器開關沒開、或這台裝置沒資格時，這段完全不會顯示任何東西。手機 App、付費用戶一律不顯示。
+   12/4 加強：大字價格對比（一年 499 → 終身 399）、時分秒大倒數＋進度條、首頁置頂橫幅、最後 1 小時轉紅並再提醒一次。 */
 const LOYAL={st:null,auto:0};
 const loyalLeft=()=>{const o=LOYAL.st;return o&&o.ok&&o.until?Date.parse(o.until)-Date.now():0};
 const loyalOn=()=>{try{return !unlocked&&!window.BZ_APP&&loyalLeft()>0}catch(e){return false}};
 const loyalFmt=ms=>{const t=Math.max(0,Math.floor(ms/1000)),z=n=>String(n).padStart(2,'0');return z(Math.floor(t/3600))+':'+z(Math.floor(t%3600/60))+':'+z(t%60)};
 const loyalPrice=()=>(LOYAL.st&&LOYAL.st.price)||399;
-function loyalCard(){if(!loyalOn())return '';return `<button class="loyal-card" data-loyalpay="plan"><span class="loyal-tag">老讀者專屬</span><b>終身全功能 NT$${loyalPrice()}</b><small>一次付清、終身有效・剩下 <i class="loyal-t">${loyalFmt(loyalLeft())}</i></small></button>`}
-function loyalModal(auto){if(!loyalOn())return;const d=LOYAL.st;gcEvent(auto?'loyal-show':'loyal-open',auto?'老讀者優惠：自動跳出':'老讀者優惠：點開');
-  openModal(`${bossPic([genderize('第 '+d.days+' 天了。妳是留下來的那種人。'),genderize('這個價格，我只開給妳。')])}<span class="kicker">老讀者專屬</span><h2>終身全功能 NT$${loyalPrice()}</h2>
-   <div class="loyal-cd">剩下 <b class="loyal-t">${loyalFmt(loyalLeft())}</b></div>
-   <p>${genderize('妳')}已經來了 ${d.days} 天。這個價格不公開，只給讀到第 3 天的老讀者，24 小時後就會消失。</p>
-   <ul class="paylist"><li><b>一次付清，終身有效</b>，不用續約</li><li>全部 ${TOTAL_N()} 篇故事、語音朗讀、遊戲間全部遊戲</li><li>之後新增的故事和遊戲也都包含</li></ul>
-   <div class="acts"><button class="btn" data-loyalpay="modal">用 NT$${loyalPrice()} 開通終身版</button><button class="linkbtn" data-close style="align-self:center">先不用</button></div>
-   <p class="pricenote" style="margin:0">信用卡一次付清，由綠界處理付款。<br>一個帳號，網頁版／App 版都能用。</p>`)}
+const loyalHot=()=>loyalLeft()<=3600e3;
+const loyalClock=()=>{const p=loyalFmt(loyalLeft()).split(':');return `<div class="loyal-clock"><span><b class="loyal-h">${p[0]}</b><small>時</small></span><em>:</em><span><b class="loyal-m">${p[1]}</b><small>分</small></span><em>:</em><span><b class="loyal-s">${p[2]}</b><small>秒</small></span></div>`};
+const loyalPct=()=>Math.max(0,Math.min(100,loyalLeft()/864e5*100));
+const loyalPriceRow=()=>`<div class="loyal-price"><div class="was"><small>一年方案原價</small><s>NT$${SUB.year.orig}</s><small>每年要續</small></div><i aria-hidden="true">→</i><div class="now"><small>終身版・一次付清</small><b>NT$${loyalPrice()}</b><small>之後不用再付</small></div></div>`;
+function loyalCard(){if(!loyalOn())return '';return `<button class="loyal-card" data-loyalpay="plan"><span class="loyal-tag">老讀者專屬・限時 24 小時</span><b>終身全功能 NT$${loyalPrice()}</b><small>一年方案原價 ${SUB.year.orig}，終身版一次付清、不用續約</small><span class="loyal-left">倒數 <i class="loyal-t">${loyalFmt(loyalLeft())}</i>　時間到就收回</span></button>`}
+function loyalBanner(){if(!loyalOn())return '';return `<button class="loyal-banner" data-loyalopen><span class="lb-main"><span class="loyal-tag">老讀者專屬・限時</span><b>終身版 NT$${loyalPrice()}</b><small>一年方案原價 ${SUB.year.orig}，${genderize('妳')}的專屬價只開 24 小時</small></span><span class="lb-time"><small>剩下</small><i class="loyal-t">${loyalFmt(loyalLeft())}</i></span></button>`}
+function loyalModal(auto){if(!loyalOn())return;const hot=loyalHot();gcEvent(auto?'loyal-show':'loyal-open',auto?'老讀者優惠：自動跳出':'老讀者優惠：點開');
+  openModal(`<div class="loyal-box${hot?' hot':''}"><span class="loyal-tag big">老讀者專屬</span>
+   <h2 class="loyal-h2">終身版<br><em>NT$${loyalPrice()}</em></h2>
+   ${loyalPriceRow()}
+   <div class="loyal-timer"><span class="lt-cap">${hot?'最後 1 小時，時間到就收回':'這個價格只保留 24 小時'}</span>${loyalClock()}<div class="loyal-bar"><i style="width:${loyalPct().toFixed(1)}%"></i></div></div>
+   <p class="loyal-why">這是只給老讀者的專屬價格。<b>倒數結束就收回</b>，不會延長。</p>
+   <ul class="paylist"><li><b>一次付清，終身有效</b>，不用續約</li><li>全部 ${TOTAL_N()} 篇故事、語音朗讀、遊戲間全部遊戲</li><li>之後新增的故事和遊戲也都包含</li></ul></div>
+   <div class="acts"><button class="btn loyal-btn" data-loyalpay="modal">立刻用 NT$${loyalPrice()} 開通終身版</button><button class="linkbtn" data-close style="align-self:center">先不用，讓它倒數</button></div>
+   <p class="pricenote" style="margin:0">信用卡一次付清，由綠界處理付款。一個帳號，網頁版／App 版都能用。</p>`)}
 async function loyalPeek(){try{if(unlocked||window.BZ_APP||GROW_TEST||!subsOn())return;const v=rawStore.get('vid','');if(!/^[A-Za-z0-9]{8,64}$/.test(v))return;
   const r=await fetch(SB_URL+'/rest/v1/rpc/loyal_peek',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+SB_KEY},body:JSON.stringify({p_vid:v})});if(!r.ok)return;
-  const d=await r.json();if(!d||!d.ok||!d.until)return;LOYAL.st=d;if(rawStore.get('loyalSeen','')!==d.until)LOYAL.auto=1}catch(e){}}
-(function(){try{const st=document.createElement('style');st.textContent='#loyalcd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:27;background:linear-gradient(135deg,#2A1B33,#4A2A55);color:#F4D08A;border:0;border-radius:999px;box-shadow:var(--shadow);padding:9px 16px;font-size:13px;white-space:nowrap;max-width:calc(100vw - 24px);display:flex;gap:8px;align-items:center}#loyalcd[hidden]{display:none}#loyalcd b{color:#fff}#loyalcd i{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums}body.loyal-on #lifecd{display:none!important}.loyal-cd{align-self:center;padding:6px 16px;border-radius:999px;background:var(--soft);font-size:14px}.loyal-cd b{color:var(--wine);font-size:18px;font-variant-numeric:tabular-nums}.loyal-card{display:flex;flex-direction:column;gap:2px;width:100%;padding:14px 16px;border:0;border-radius:16px;background:linear-gradient(135deg,#2A1B33,#4A2A55);color:#F1E9F0;text-align:left;cursor:pointer}.loyal-card .loyal-tag{align-self:flex-start;font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;background:#F4D08A;color:#2A1B33}.loyal-card b{font-size:19px;color:#F4D08A}.loyal-card small{font-size:13px;opacity:.95}.loyal-card i{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums}';document.head.appendChild(st);
-  const el=document.createElement('button');el.id='loyalcd';el.hidden=true;el.innerHTML='<b>老讀者專屬・終身 <span id="loyalP">399</span></b><span>剩 <i class="loyal-t"></i></span>';document.body.appendChild(el);
+  const d=await r.json();if(!d||!d.ok||!d.until)return;LOYAL.st=d;if(rawStore.get('loyalSeen','')!==d.until)LOYAL.auto=1;try{if(state.view==='home'&&modal.hidden)render()}catch(e){}}catch(e){}}
+(function(){try{const st=document.createElement('style');st.textContent=`
+#loyalcd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:27;background:linear-gradient(135deg,#2A1B33,#5A2A4A);color:#fff;border:2px solid #F4D08A;border-radius:999px;box-shadow:0 10px 26px -8px rgba(0,0,0,.55);padding:10px 18px;font-size:14px;white-space:nowrap;max-width:calc(100vw - 20px);display:flex;gap:10px;align-items:center;animation:loyalPulse 1.6s ease-in-out infinite}
+#loyalcd[hidden]{display:none}#loyalcd b{color:#F4D08A;font-size:15px}#loyalcd i{font-style:normal;font-weight:900;font-size:16px;font-variant-numeric:tabular-nums;color:#fff;background:#B3202E;border-radius:8px;padding:2px 8px}
+#loyalcd.hot{background:#B3202E;border-color:#fff}#loyalcd.hot i{background:#fff;color:#B3202E}
+@keyframes loyalPulse{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.045)}}
+@keyframes loyalBlink{0%,100%{opacity:1}50%{opacity:.55}}
+@keyframes loyalBtn{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
+@media (prefers-reduced-motion:reduce){#loyalcd,.loyal-btn,.loyal-box.hot .loyal-clock b{animation:none!important}}
+body.loyal-on #lifecd{display:none!important}
+.loyal-tag{align-self:flex-start;display:inline-block;font-size:11.5px;font-weight:800;padding:3px 10px;border-radius:999px;background:#F4D08A;color:#2A1B33;letter-spacing:.04em}.loyal-tag.big{align-self:center;font-size:13px;padding:5px 14px}
+.loyal-box{display:flex;flex-direction:column;gap:12px;width:100%;padding:18px 14px 14px;border-radius:20px;background:linear-gradient(160deg,#2A1B33,#4A2440);color:#F1E9F0;text-align:center}
+.loyal-h2{margin:0;font-size:22px;line-height:1.15;color:#fff;font-weight:900}.loyal-h2 em{font-style:normal;font-size:54px;line-height:1.05;color:#F4D08A;letter-spacing:-.01em;display:block}
+.loyal-price{display:flex;align-items:center;justify-content:center;gap:10px}.loyal-price>div{display:flex;flex-direction:column;gap:1px;padding:8px 12px;border-radius:12px}.loyal-price small{font-size:11.5px;opacity:.85}
+.loyal-price .was{background:rgba(255,255,255,.08)}.loyal-price .was s{font-size:19px;font-weight:700;opacity:.8;text-decoration-thickness:2px;text-decoration-color:#FF6B6B}
+.loyal-price .now{background:#F4D08A;color:#2A1B33}.loyal-price .now b{font-size:24px;font-weight:900;line-height:1.1}.loyal-price>i{font-style:normal;font-size:22px;color:#F4D08A}
+.loyal-timer{display:flex;flex-direction:column;gap:8px;align-items:center;padding:12px;border-radius:14px;background:rgba(0,0,0,.28);border:1px solid rgba(244,208,138,.35)}
+.loyal-timer .lt-cap{font-size:13px;font-weight:700;color:#F4D08A}
+.loyal-clock{display:flex;align-items:flex-start;gap:6px}.loyal-clock span{display:flex;flex-direction:column;align-items:center;gap:2px}.loyal-clock b{min-width:62px;padding:8px 0;border-radius:10px;background:#B3202E;color:#fff;font-size:34px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}.loyal-clock small{font-size:11px;opacity:.8}.loyal-clock em{font-style:normal;font-size:28px;font-weight:900;color:#F4D08A;padding-top:6px}
+.loyal-box.hot .loyal-clock b{animation:loyalBlink 1s steps(2,start) infinite}
+.loyal-bar{width:100%;height:6px;border-radius:999px;background:rgba(255,255,255,.15);overflow:hidden}.loyal-bar i{display:block;height:100%;background:linear-gradient(90deg,#B3202E,#F4D08A);border-radius:999px;transition:width 1s linear}
+.loyal-box p.loyal-why{margin:0;font-size:14px;line-height:1.6;color:#F1E9F0!important}.loyal-why b{color:#F4D08A}
+.loyal-box .paylist{text-align:left;margin:0;color:#F1E9F0;font-size:13.5px}.loyal-box .paylist b{color:#fff}
+.loyal-btn{font-size:17px!important;padding:16px!important;background:#B3202E!important;box-shadow:0 10px 22px -8px rgba(179,32,46,.8);animation:loyalBtn 1.8s ease-in-out infinite}
+.loyal-card,.loyal-banner{display:flex;width:100%;border:2px solid #F4D08A;border-radius:16px;background:linear-gradient(135deg,#2A1B33,#5A2A4A);color:#F1E9F0;text-align:left;cursor:pointer;box-shadow:0 10px 22px -12px rgba(0,0,0,.6)}
+.loyal-card{flex-direction:column;gap:4px;padding:14px 16px}.loyal-card b{font-size:24px;color:#F4D08A;font-weight:900}.loyal-card small{font-size:13px;opacity:.95}.loyal-card .loyal-left{margin-top:4px;font-size:13px;font-weight:700;color:#fff}.loyal-card i,.loyal-banner i{font-style:normal;font-weight:900;font-variant-numeric:tabular-nums;background:#B3202E;color:#fff;border-radius:8px;padding:2px 8px}
+.loyal-banner{align-items:center;gap:10px;padding:12px 14px;margin:0 0 14px}.loyal-banner .lb-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.loyal-banner .lb-time{flex:none}.loyal-banner .lb-main b{font-size:21px;color:#F4D08A;font-weight:900;line-height:1.2}.loyal-banner .lb-main small{font-size:12px;opacity:.9;line-height:1.4}.loyal-banner .lb-time{display:flex;flex-direction:column;align-items:center;gap:2px}.loyal-banner .lb-time small{font-size:11px;opacity:.85}.loyal-banner .lb-time i{font-size:18px;padding:4px 10px}`;document.head.appendChild(st);
+  const el=document.createElement('button');el.id='loyalcd';el.hidden=true;el.innerHTML='<b>終身版 <span id="loyalP">399</span></b><span id="loyalCap">老讀者專屬</span><i class="loyal-t"></i>';document.body.appendChild(el);
   el.onclick=()=>loyalModal(false);
-  document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-loyalpay]');if(!b)return;e.preventDefault();gcEvent('loyal-pay-'+b.dataset.loyalpay,'老讀者優惠：按付款');fbt('InitiateCheckout',{value:loyalPrice(),currency:'TWD',content_name:'loyal'});payStart('loyal')},true);
-  setInterval(()=>{try{const on=loyalOn();if(!on){if(LOYAL.st){LOYAL.st=null;if(!modal.hidden&&modalBox.querySelector('[data-loyalpay]'))closeModal()}el.hidden=true;document.body.classList.remove('loyal-on');return}
-    const idle=modal.hidden&&!document.querySelector('.tq-ov')&&!['read','games','quiz'].includes(state.view);el.hidden=!idle;document.body.classList.add('loyal-on');
-    const t=loyalFmt(loyalLeft());document.querySelectorAll('.loyal-t').forEach(x=>{x.textContent=t});document.getElementById('loyalP').textContent=loyalPrice();
+  document.addEventListener('click',e=>{const t=e.target&&e.target.closest&&e.target.closest('[data-loyalpay],[data-loyalopen]');if(!t)return;e.preventDefault();e.stopPropagation();
+    if(t.hasAttribute('data-loyalopen')){loyalModal(false);return}
+    gcEvent('loyal-pay-'+t.dataset.loyalpay,'老讀者優惠：按付款');fbt('InitiateCheckout',{value:loyalPrice(),currency:'TWD',content_name:'loyal'});payStart('loyal')},true);
+  setInterval(()=>{try{const on=loyalOn();if(!on){if(LOYAL.st){LOYAL.st=null;if(!modal.hidden&&modalBox.querySelector('[data-loyalpay]'))closeModal();try{if(state.view==='home')render()}catch(e){}}el.hidden=true;document.body.classList.remove('loyal-on');return}
+    const idle=modal.hidden&&!document.querySelector('.tq-ov')&&!['read','games','quiz'].includes(state.view),hot=loyalHot();el.hidden=!idle||state.view==='home';el.classList.toggle('hot',hot);document.body.classList.add('loyal-on');
+    if(idle&&state.view==='home'&&!document.querySelector('.loyal-banner')){try{render()}catch(e){}}
+    const left=loyalLeft(),t=loyalFmt(left),p=t.split(':');document.querySelectorAll('.loyal-t').forEach(x=>{x.textContent=t});
+    document.querySelectorAll('.loyal-h').forEach(x=>{x.textContent=p[0]});document.querySelectorAll('.loyal-m').forEach(x=>{x.textContent=p[1]});document.querySelectorAll('.loyal-s').forEach(x=>{x.textContent=p[2]});
+    document.querySelectorAll('.loyal-bar i').forEach(x=>{x.style.width=loyalPct().toFixed(1)+'%'});
+    document.getElementById('loyalP').textContent=loyalPrice();document.getElementById('loyalCap').textContent=hot?'最後 '+Math.max(1,Math.ceil(left/60000))+' 分鐘':'老讀者專屬';
+    if(hot&&rawStore.get('loyalHot','')!==LOYAL.st.until&&idle){rawStore.set('loyalHot',LOYAL.st.until);LOYAL.auto=0;rawStore.set('loyalSeen',LOYAL.st.until);loyalModal(true);return}
     if(LOYAL.auto&&idle){LOYAL.auto=0;rawStore.set('loyalSeen',LOYAL.st.until);loyalModal(true)}}catch(e){}},1000);
   setTimeout(loyalPeek,3500)}catch(e){}})();
 /* LOYAL_MOD_END */
@@ -1801,7 +1863,7 @@ async function payStart(plan){
   if(r&&r.err==='lifetime'){toast(plan==='loyal'?'你的帳號已經是終身全功能了':'你的帳號已是終身全功能，不需要再買一年方案');return}
   if(r&&/^loyal_/.test(r.err||'')){LOYAL.st=null;toast(r.err==='loyal_used'?'這個優惠已經用另一個帳號下單過了':'老讀者專屬優惠已經結束');openSubPlans();return}
   if(!r||!r.ok){toast(r&&r.err==='login'?'登入已過期，請重新登入後再試':'付款服務暫時無法使用，請稍後再試');return}
-  rawStore.set('lastOrder',r.trade_no);rawStore.set('payTry',{no:r.trade_no,plan,at:Date.now()});gcEvent('ecpay-start-'+plan,'前往綠界付款');
+  rawStore.set('lastOrder',r.trade_no);rawStore.set('payTry',{no:r.trade_no,plan,at:Date.now()});rawStore.set('payMiss',{no:r.trade_no,plan,at:Date.now(),n:0,day:''});gcEvent('ecpay-start-'+plan,'前往綠界付款');
   const f=document.createElement('form');f.method='POST';f.action=r.action;f.style.display='none';
   for(const k in r.params){const i=document.createElement('input');i.type='hidden';i.name=k;i.value=r.params[k];f.appendChild(i)}
   document.body.appendChild(f);f.submit()}
@@ -1814,7 +1876,7 @@ async function payReturn(no){
       if(k&&k.game&&!gamePass){gamePass=true;rawStore.set('gpass',1)}
       if(k&&k.ok&&k.key&&!unlocked)await applyKeyResp(k);
       else if(k&&k.ok&&unlocked){const m=rawStore.get('unlockMeta',{})||{};rawStore.set('unlockMeta',Object.assign({},m,{exp:k.exp||null}))}
-      {const pt=rawStore.get('payTry',null),ly=pt&&pt.no===no&&pt.plan==='loyal';rawStore.set('payTry',null);gcEvent('ecpay-paid-'+(ly?'loyal':d.plan),'綠界付款成功');fbBuy(ly?'loyal':d.plan,no)}(d.plan==='game'?gamePassModal:unlockedModal)();heardAsk(no);return}
+      {const pt=rawStore.get('payTry',null),ly=pt&&pt.no===no&&pt.plan==='loyal';rawStore.set('payTry',null);rawStore.set('payMiss',null);gcEvent('ecpay-paid-'+(ly?'loyal':d.plan),'綠界付款成功');fbBuy(ly?'loyal':d.plan,no)}(d.plan==='game'?gamePassModal:unlockedModal)();heardAsk(no);return}
     await new Promise(r=>setTimeout(r,2000))}
   openModal(`<span class="kicker">訂單 ${esc(no)}</span><h2>還沒收到付款結果</h2><p>付款結果有時會晚幾分鐘送達，請稍後重新整理頁面，或用同一個 Google 帳號重新登入。</p><p>如果已經刷卡成功卻一直沒有開通，請按下面的按鈕回報，我們會盡快處理。</p><div class="acts"><button class="btn" data-payreport>回報付款問題</button><button class="btn ghost" data-close>知道了</button></div>`)}    // ← 小說付費版＋遊戲通行證 188 元商品連結
 const BUNDLE=()=>LIFE;
@@ -3787,7 +3849,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261204c',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261205a',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
