@@ -1311,7 +1311,7 @@ function checkNew(){
   const diff=TLIVE().filter(t=>cur[t]>(seen[t]||0));if(!diff.length)return false;
   const nf=rawStore.get('newFrom',{})||{};diff.forEach(t=>nf[t]=seen[t]||0);rawStore.set('newFrom',nf);
   if(diff.includes('basic'))diff.sort((a,b)=>(b==='basic')-(a==='basic'));const total=diff.reduce((a,t)=>a+cur[t]-(seen[t]||0),0);if(diff.includes('basic'))gcEvent('ann-1205','新文章通知：含基礎版');
-  openModal(`${bossPic([genderize('新故事到了。女人，今晚別想睡。'),'霸總更新了 '+total+' 篇新故事'])}<span class="kicker">新文章上架</span><h2>霸總更新了！</h2>${diff.includes('basic')?'<p style="text-align:left;font-size:14px;margin:0 0 8px"><b>新增「基礎」單字範圍</b>：用國中小基本 1200 字寫的經典霸總故事，零基礎也看得懂，3 篇免費看。之後在右上角「類型」選經典＋基礎就找得到。</p>':''}
+  openModal(`${bossPic([genderize('新故事到了。女人，今晚別想睡。'),'霸總更新了 '+total+' 篇新故事'])}<span class="kicker">新文章上架</span><h2>霸總更新了！</h2>${diff.includes('basic')?'<p style="text-align:left;font-size:14px;margin:0 0 8px"><b>新增「基礎」單字範圍</b>：用國中小基本 1200 字寫的經典霸總故事，零基礎也看得懂。之後在右上角「類型」選經典＋基礎就找得到。</p>':''}
    <div class="newlist">${diff.map(t=>`<button class="newrow" data-close data-settrack="${t}"><b>${esc(TRACKS[t].short)}<small>${TRACKS[t].sub}</small></b><span>新增 ${cur[t]-(seen[t]||0)} 篇 ›</span></button>`).join('')}</div>
    <div class="acts"><button class="btn ghost" data-close>等等再看</button></div>`,true);return true}
 /* ---------- 雅思版改版公告（顯示到 ANN_UNTIL，每台裝置一次） ---------- */
@@ -3862,7 +3862,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261205e',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261205f',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
