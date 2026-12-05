@@ -1175,7 +1175,7 @@ function trackRead(t){return Object.keys(rawStore.get(t==='ielts'?'read':t+'.rea
 const COMBO={boss:{toeic:'toeic',ielts:'ielts',gre:'gre',basic:'basic'},bl:{toeic:'bl',ielts:'blielts',gre:'blgre'},bad:{toeic:'bad',ielts:'badielts',gre:'badgre'},ph:{toeic:'phtoeic',ielts:'phielts',gre:'phgre'},serial:{toeic:'serial',ielts:'serialielts',gre:'serialgre'},rebirth:{ielts:'rebirth',toeic:'rebirthtoeic',gre:'rebirthgre'}};
 const STYLES=[['boss','經典'],['bl','BL'],['bad','壞壞<small>隱藏版</small>'],['ph','片語版'],['serial','長篇連載'],['rebirth','重生短劇<small>NEW</small>']];
 const lockTag=()=>unlocked?'':`<span class="pklock">${ICON.lock}</span>`;
-const EXAMS=[['basic','基礎<small>零基礎</small>'],['toeic','多益<small>7000字・推薦</small>'],['ielts','雅思<small>7000字</small>'],['gre','GRE<small>中高難度</small>']];
+const EXAMS=[['basic','基礎<small>零基礎</small>'],['toeic','多益<small>7000字</small>'],['ielts','雅思<small>7000字</small>'],['gre','GRE<small>中高難度</small>']];
 let pk={first:false,st:'boss',ex:'toeic'};
 function comboOf(t){for(const st in COMBO)for(const ex in COMBO[st])if(COMBO[st][ex]===t)return{st,ex};return{st:'boss',ex:'toeic'}}
 function openTypePicker(first){const c=comboOf(track);pk={first,st:c.st,ex:c.ex};renderPicker()}
@@ -3862,7 +3862,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261205f',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261205g',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
