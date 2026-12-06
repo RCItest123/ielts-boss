@@ -1032,7 +1032,8 @@ function noEnVoiceTip(){if(voice||noEnWarned)return;try{if(!speechSynthesis.getV
   const how=ios?'設定 → 輔助使用 → 朗讀內容 → 聲音 → 英文 → 下載一個英文語音（例如 Samantha）':and?'設定 → 系統 → 語言 → 文字轉語音 → 安裝英文（美國）語音資料':mac?'系統設定 → 輔助使用 → 朗讀內容 → 系統語音 → 管理語音 → 勾選英文（美國）語音':'Windows 設定 → 時間與語言 → 語音 → 新增語音 → English (United States)；或改用 Chrome、Edge 瀏覽器（內建線上英文語音）';
   openModal(`<span class="kicker">發音小提醒</span><h2>你的裝置沒有英文語音</h2><p>所以英文會被念成系統語言的口音。安裝英文語音後重新開啟 App，就會是標準英語發音：</p><p class="pricenote" style="text-align:left">${how}</p><div class="acts"><button class="btn" data-close>知道了</button></div>`)}
 try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
-function speak(t,rate){try{noEnVoiceTip();voiceTip();speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';if(voice)u.voice=voice;u.rate=rate||.9;u.pitch=voice&&MALE_EN.test(voice.name)?.9:1;speechSynthesis.speak(u)}catch(e){toast('這個裝置不支援語音朗讀')}}
+/* 2026-12-07 iPhone 發音沒聲音：只在正在念時才 cancel；iOS 上 cancel 後稍等再 speak；先 resume；保留 utterance 參考避免被回收 */
+function speak(t,rate){try{noEnVoiceTip();voiceTip();const ss=speechSynthesis;const busy=ss.speaking||ss.pending;if(busy)ss.cancel();try{ss.resume()}catch(e){}const u=new SpeechSynthesisUtterance(t);u.lang='en-US';if(voice)u.voice=voice;u.rate=rate||.9;u.pitch=voice&&MALE_EN.test(voice.name)?.9:1;u.volume=1;window.__bzUtt=u;const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);if(busy&&ios)setTimeout(()=>{try{ss.speak(u)}catch(e){}},150);else ss.speak(u)}catch(e){toast('這個裝置不支援語音朗讀')}}
 
 /* ---------- helpers ---------- */
 function plainPara(p){return p.map(x=>typeof x==='string'?x:x[0]+'（'+x[1]+'）').join('')}
@@ -3870,7 +3871,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261207b',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261207c',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
