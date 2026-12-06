@@ -3780,7 +3780,7 @@ function myStats(){let n=0,w=0;try{for(const t of TORDER){const T=TRACKS[t];if(!
   const dn=Object.keys(days||{}).filter(k=>(days[k]||[]).length).length;return {n,w,dn}}
 function myStatsCard(){if(unlocked)return '';const m=myStats();if(m.n<1)return '';const left=Math.max(0,TOTAL_N()-m.n);
   return `<div class="sub-mine"><b>${genderize('妳')}已經讀了 ${m.n} 篇${m.w?`、遇過 ${m.w} 個單字`:''}${m.dn>=2?`，學了 ${m.dn} 天`:''}</b><small>還有 ${left} 篇故事在等${genderize('妳')}。開通後不限篇數，今天就能接著讀。</small></div>`}
-function openSubPlans(){gcEvent('sub-view-year','看方案（年票）');try{if(!unlocked&&myStats().n>=1)gcEvent('sub-view-mine','看方案（顯示個人累積）')}catch(e){}
+function openSubPlans(){/* 2026-12-07：限時優惠倒數中，一律主打終身版 */try{if(loyalOn()){loyalModal(false);return}}catch(e){}gcEvent('sub-view-year','看方案（年票）');try{if(!unlocked&&myStats().n>=1)gcEvent('sub-view-mine','看方案（顯示個人累積）')}catch(e){}
   openModal(`<span class="kicker">全功能方案</span><h2>一年只要 NT$${SUB.year.price}</h2>
    ${myStatsCard()}
    ${loyalCard()}
@@ -3838,7 +3838,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-subplans],
 {
   /* 12/1 00:00（台灣時間）起購買按鈕自動改成「看方案」：不用重新整理，開著的頁面也會切換 */
   const _lifeBuyBtn=buyBtn;
-  buyBtn=function(bare){if(!subsOn())return _lifeBuyBtn(bare);return `<button class="btn" data-subplans>開通全功能・平均每月 ${subPerMonth()} 元</button>`+(bare?'':`<p class="pricenote">一年訂閱方案 NT$${SUB.year.price}${SUB.year.orig>SUB.year.price?`（原價 ${SUB.year.orig}）`:''}${yrPromo()?'・限時特價只到 12/5':''}・一次付清不自動扣款<br>霸總小說無限讀到飽＋背單字遊戲暢玩</p>`)+`<button class="linkbtn pl-link" data-plans>免費版和全功能差在哪 ›</button><button class="linkbtn payrep-link" data-payreport>付款遇到問題？回報給我們</button>`};
+  buyBtn=function(bare){if(!subsOn())return _lifeBuyBtn(bare);try{if(loyalOn())return `<button class="btn loyal-btn" data-loyalopen>限時優惠・終身版 NT$${loyalPrice()}</button>`+(bare?'':`<p class="pricenote">一次付清、不用續約，倒數結束就收回</p>`)}catch(e){}return `<button class="btn" data-subplans>開通全功能・平均每月 ${subPerMonth()} 元</button>`+(bare?'':`<p class="pricenote">一年訂閱方案 NT$${SUB.year.price}${SUB.year.orig>SUB.year.price?`（原價 ${SUB.year.orig}）`:''}${yrPromo()?'・限時特價只到 12/5':''}・一次付清不自動扣款<br>霸總小說無限讀到飽＋背單字遊戲暢玩</p>`)+`<button class="linkbtn pl-link" data-plans>免費版和全功能差在哪 ›</button><button class="linkbtn payrep-link" data-payreport>付款遇到問題？回報給我們</button>`};
   setTimeout(subRenewNudge,2500);
 }
 {const st=document.createElement('style');st.textContent=`
@@ -3869,7 +3869,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261206d',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261207a',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
