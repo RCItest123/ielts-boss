@@ -1804,13 +1804,16 @@ const loyalOn=()=>{try{return !unlocked&&!window.BZ_APP&&loyalLeft()>0}catch(e){
 const loyalFmt=ms=>{const t=Math.max(0,Math.floor(ms/1000)),z=n=>String(n).padStart(2,'0');return z(Math.floor(t/3600))+':'+z(Math.floor(t%3600/60))+':'+z(t%60)};
 const loyalPrice=()=>(LOYAL.st&&LOYAL.st.price)||499;
 const loyalHot=()=>loyalLeft()<=3600e3;
+window.TQ_offerHTML=()=>{try{if(!loyalOn())return '';const K=loyalK();return `<button type="button" id="tq-offer" style="display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 0;padding:12px 14px;border:2px solid #F4D08A;border-radius:14px;background:linear-gradient(135deg,#2A1B33,#5A2A4A);color:#fff;font:inherit;text-align:left;cursor:pointer"><span><b style="display:block;color:#F4D08A;font-size:15px">限時優惠倒數中</b><small style="font-size:13px;opacity:.95">${K.name} NT$${loyalPrice()}，全部故事讀到飽</small></span><i class="loyal-t" style="font-style:normal;font-weight:900;background:#B3202E;border-radius:8px;padding:3px 9px;font-variant-numeric:tabular-nums">${loyalFmt(loyalLeft())}</i></button>`}catch(e){return ''}};
+window.TQ_offerOpen=()=>loyalModal(false);
+const loyalLeftTxt=()=>{const m=Math.max(1,Math.ceil(loyalLeft()/60000)),h=Math.floor(m/60);return h?(h+' 小時'+(m%60?' '+(m%60)+' 分':'')):(m+' 分鐘')};
 const loyalClock=()=>{const p=loyalFmt(loyalLeft()).split(':');return `<div class="loyal-clock"><span><b class="loyal-h">${p[0]}</b><small>時</small></span><em>:</em><span><b class="loyal-m">${p[1]}</b><small>分</small></span><em>:</em><span><b class="loyal-s">${p[2]}</b><small>秒</small></span></div>`};
 const loyalPct=()=>Math.max(0,Math.min(100,loyalLeft()/(loyalHrs()*3600e3)*100));
 const loyalPriceRow=()=>{const K=loyalK();return `<div class="loyal-price"><div class="was"><small>一年方案原價</small><s>NT$${SUB.year.orig}</s><small>${K.wasBot}</small></div><i aria-hidden="true">→</i><div class="now"><small>${K.nowTop}</small><b>NT$${loyalPrice()}</b><small>${K.nowBot}</small></div></div>`};
 function loyalCard(){if(!loyalOn())return '';const K=loyalK();return `<button class="loyal-card" data-loyalpay="plan"><span class="loyal-tag">${/限時/.test(K.tag)?K.tag:K.tag+'・限時'}・${loyalHrs()} 小時</span><b>${K.full} NT$${loyalPrice()}</b><small>一年方案原價 ${SUB.year.orig}，${K.sub()}</small><span class="loyal-left">倒數 <i class="loyal-t">${loyalFmt(loyalLeft())}</i>　時間到就收回</span></button>`}
 function loyalBanner(){if(!loyalOn())return '';const K=loyalK();return `<button class="loyal-banner" data-loyalopen><span class="lb-main"><span class="loyal-tag">${/限時/.test(K.tag)?K.tag:K.tag+'・限時'}</span><b${K.big?' class="bigname"':''}>${K.name} <span>NT$${loyalPrice()}</span></b><small>一年方案原價 ${SUB.year.orig}，${genderize('妳')}的專屬價只開 ${loyalHrs()} 小時</small></span><span class="lb-time"><small>剩下</small><i class="loyal-t">${loyalFmt(loyalLeft())}</i></span></button>`}
-function loyalModal(auto){if(!loyalOn())return;const K=loyalK(),hot=loyalHot();gcEvent(K.ev+(auto?'-show':'-open'),K.tag+(auto?'：自動跳出':'：點開'));
-  openModal(`<div class="loyal-box${hot?' hot':''}"><span class="loyal-tag big">${K.tag}</span>
+function loyalModal(auto,note){if(!loyalOn())return;const K=loyalK(),hot=loyalHot();gcEvent(K.ev+(note?'-readend':auto?'-show':'-open'),K.tag+(note?'：讀完故事跳出':auto?'：自動跳出':'：點開'));
+  openModal(`<div class="loyal-box${hot?' hot':''}">${note?`<p style="margin:0 0 10px;font-weight:800;font-size:16px;color:#F4D08A;text-align:center">${note}</p>`:''}<span class="loyal-tag big">${K.tag}</span>
    <h2 class="loyal-h2${K.big?' big':''}"><span class="nm">${K.name}</span><em>NT$${loyalPrice()}</em></h2>
    ${loyalPriceRow()}
    <div class="loyal-timer"><span class="lt-cap">${hot?'最後 1 小時，時間到就收回':'這個價格只保留 '+loyalHrs()+' 小時'}</span>${loyalClock()}<div class="loyal-bar"><i style="width:${loyalPct().toFixed(1)}%"></i></div></div>
@@ -1869,6 +1872,8 @@ body.loyal-on #lifecd{display:none!important}
     document.querySelectorAll('.loyal-bar i').forEach(x=>{x.style.width=loyalPct().toFixed(1)+'%'});
     document.getElementById('loyalN').textContent=K.name;document.getElementById('loyalP').textContent=loyalPrice();document.getElementById('loyalCap').textContent=hot?'最後 '+Math.max(1,Math.ceil(left/60000))+' 分鐘':K.tag;
     if(hot&&rawStore.get('loyalHot','')!==LOYAL.st.until&&idle){rawStore.set('loyalHot',LOYAL.st.until);LOYAL.auto=0;rawStore.set('loyalSeen',LOYAL.st.until);loyalModal(true);return}
+    /* 2026-12-08 讀到故事結尾：跳一次「限時優惠還剩多久」（每輪優惠一次） */
+    if(free&&v==='read'&&rawStore.get('loyalEnd','')!==LOYAL.st.until){const ec=document.querySelector('.endcard');if(ec&&ec.getBoundingClientRect().top<innerHeight-120){rawStore.set('loyalEnd',LOYAL.st.until);LOYAL.auto=0;rawStore.set('loyalSeen',LOYAL.st.until);loyalModal(true,'讀完了！'+genderize('妳')+'的限時優惠還剩 '+loyalLeftTxt());return}}
     /* 新朋友：進站滿 20 秒才自動跳視窗，先讓他看到內容 */
     if(LOYAL.auto&&idle&&(!isNew||Date.now()-LOYAL.t0>20000)){LOYAL.auto=0;rawStore.set('loyalSeen',LOYAL.st.until);loyalModal(true)}}catch(e){}},1000);
   setTimeout(loyalPeek,window.__lo?700:3500)}catch(e){}})();
@@ -1876,6 +1881,9 @@ body.loyal-on #lifecd{display:none!important}
 async function payStart(plan){
   if(plan==='all'&&subsOn()){openSubPlans();return}
   if(INAPP){openInAppHint(null);return}
+  /* 2026-12-08 連按付款只送一次，避免同一分鐘建立多筆訂單 */
+  if(payStart.busy&&Date.now()-payStart.busy<15000)return;payStart.busy=Date.now();try{return await _payStart(plan)}finally{if(!payStart.sent)payStart.busy=0}}
+async function _payStart(plan){
   try{await sbInit()}catch(e){toast('無法連線，請稍後再試');return}
   if(!sbUser){rawStore.set('pendingPay',plan);toast('請先用 Google 登入，登入後會自動前往付款');await sbLogin();return}
   toast('正在前往綠界付款頁…');
@@ -1885,7 +1893,7 @@ async function payStart(plan){
   if(r&&r.err==='lifetime'){toast(plan==='loyal'?'你的帳號已經是終身全功能了':'你的帳號已是終身全功能，不需要再買一年方案');return}
   if(r&&/^(loyal|newbie)_/.test(r.err||'')){LOYAL.st=null;toast(/_used$/.test(r.err)?'這個優惠已經用另一個帳號下單過了':'這個限時優惠已經結束');openSubPlans();return}
   if(!r||!r.ok){toast(r&&r.err==='login'?'登入已過期，請重新登入後再試':'付款服務暫時無法使用，請稍後再試');return}
-  rawStore.set('lastOrder',r.trade_no);rawStore.set('payTry',{no:r.trade_no,plan,at:Date.now()});rawStore.set('payMiss',{no:r.trade_no,plan,at:Date.now(),n:0,day:''});gcEvent('ecpay-start-'+plan,'前往綠界付款');
+  payStart.sent=1;rawStore.set('lastOrder',r.trade_no);rawStore.set('payTry',{no:r.trade_no,plan,at:Date.now()});rawStore.set('payMiss',{no:r.trade_no,plan,at:Date.now(),n:0,day:''});gcEvent('ecpay-start-'+plan,'前往綠界付款');
   const f=document.createElement('form');f.method='POST';f.action=r.action;f.style.display='none';
   for(const k in r.params){const i=document.createElement('input');i.type='hidden';i.name=k;i.value=r.params[k];f.appendChild(i)}
   document.body.appendChild(f);f.submit()}
@@ -2813,7 +2821,7 @@ function renderRead(){
    </div>
    <article class="story" id="story">${s.paras.map((p,pi)=>`<p>${renderSegs(p,mode,pi)}</p>`).join('')}</article>
    <div class="endcard">
-     ${mode==='learn'?`<h3>讀完了！</h3><p>把中文遮起來再讀一次，測試自己記住了多少。</p><div class="acts"><button class="btn" data-mode="review">挑戰複習版</button><button class="btn ghost" data-done>標記為已讀</button></div>${qzNudge()}`
+     ${mode==='learn'?`<h3>讀完了！</h3><p>把中文遮起來再讀一次，測試自己記住了多少。</p><div class="acts"><button class="btn" data-mode="review">挑戰複習版</button><button class="btn ghost" data-done>標記為已讀</button></div>${loyalBanner()}${qzNudge()}`
        :`<h3>複習完成</h3><p>還有不熟的字，回學習版再看一次，或點單字收進生字本。</p><div class="acts"><button class="btn" data-done>標記為已讀</button><button class="btn ghost" data-mode="learn">回到學習版</button>${byId[s.id+1]?`<button class="btn ghost" data-go-intro="${s.id+1}">下一篇：${esc(byId[s.id+1].title)}</button>`:''}</div>`}
      ${mode==='learn'?(byId[s.id+1]?`<button class="btn nextep" data-go-intro="${s.id+1}">${SERIAL_SET.has(track)?'下一集':'下一篇'}：${esc(byId[s.id+1].title)} ›</button>`:SERIAL_SET.has(track)?`<p class="pricenote" style="margin:4px 0 0">下一集即將上線，敬請期待</p>`:''):''}
      ${unlocked?'':`<p class="supnote">如果你覺得 App 對你有幫助，${subsOn()?'歡迎開通一年訂閱方案（'+SUB.year.price+' 元，全部小說＋遊戲間）支持':`歡迎購買 ${BUNDLE()} 元完整版（全部小說＋遊戲間）支持`}・${payOn()?`<button class="supbtn" data-pay="all">支持一下</button>`:`<a href="${BUNDLE_URL}" target="_blank" rel="noopener" class="supbtn">支持一下</a>`}</p>`}
@@ -3476,10 +3484,12 @@ function result(){
    (S.missed.length?'<p style="margin:10px 0 0;font-size:14px">這次沒答對：</p><div class="tq-ws">'+S.missed.map(function(m){return '<span>'+esc(base(m.o[0]))+'<small>'+esc(m.z)+'</small></span>'}).join('')+'</div>'+
      (savedN?'<p class="tq-saved">✓ 這 '+savedN+' 個字已幫你收進生字本</p>':''):'<p>全對，霸總對你刮目相看。</p>')+
    '<button type="button" class="tq-cta" data-tqread="'+main[0]+'"><span><b>'+(S.missed.length?'用一篇霸總故事把字記起來':'現在就讀一篇霸總故事')+'</b><small>'+(ttl?'《'+esc(ttl)+'》・':'')+'免費・約 3 分鐘</small></span><i aria-hidden="true">›</i></button>'+
+   ((window.TQ_offerHTML&&window.TQ_offerHTML())||'')+
    '<div class="tq-links">'+lv.go.slice(1).map(function(g){return '<button type="button" data-tqgo="'+g[0]+'">'+g[1]+'</button>'}).join('')+
    '<button type="button" id="tq-again">再測一次</button><button type="button" id="tq-share">分享測驗</button></div>';
   b.querySelector('[data-tqread]').onclick=function(){gc('toeic-quiz-read-'+main[0]);close();if(TQ_ADAPTER.openStory)TQ_ADAPTER.openStory(main[0]);else TQ_ADAPTER.openTrack(main[0])};
   b.querySelectorAll('[data-tqgo]').forEach(function(x){x.onclick=function(){var k=x.getAttribute('data-tqgo');gc('toeic-quiz-open-'+k);close();TQ_ADAPTER.openTrack(k)}});
+  var of=b.querySelector('#tq-offer');if(of)of.onclick=function(){gc('toeic-quiz-offer');close();try{window.TQ_offerOpen()}catch(e){}};
   b.querySelector('#tq-share').onclick=share;
   b.querySelector('#tq-again').onclick=open;
 }
@@ -3871,7 +3881,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261207d',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261208a',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
