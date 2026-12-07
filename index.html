@@ -1796,7 +1796,7 @@ const LOYAL_K={
  loyal:{ev:'loyal',plan:'loyal',hours:12,tag:'隱藏限時特惠',name:'終身版',big:1,full:'終身全功能',wasBot:'每年要續',nowTop:'終身版・一次付清',nowBot:'之後不用再付',sub:()=>'終身版一次付清、不用續約',
   why:()=>'隱藏限時特惠，只在倒數期間有效。<b>倒數結束就收回</b>。',feat:()=>['<b>一次付清，終身有效</b>，不用續約','全部 '+TOTAL_N()+' 篇故事、語音朗讀、遊戲間全部遊戲','之後新增的故事和遊戲也都包含'],btn:p=>'立刻用 NT$'+p+' 開通終身版'},
  new:{ev:'newbie',plan:'newbie',hours:24,tag:'限時超級特惠',name:'終身版',big:1,full:'終身全功能',wasBot:'每年要續',nowTop:'終身版・一次付清',nowBot:'之後不用再付',sub:()=>'終身版一次付清、不用續約',
-  why:()=>'限時超級特惠，只在倒數期間有效。<b>倒數結束就恢復一年 NT$'+SUB.year.orig+'</b>。',feat:()=>['<b>一次付清，終身有效</b>，不用續約','全部 '+TOTAL_N()+' 篇故事、語音朗讀、遊戲間全部遊戲','之後新增的故事和遊戲也都包含'],btn:p=>'立刻用 NT$'+p+' 開通終身版'}};
+  why:()=>'限時超級特惠，只在倒數期間有效。<b>倒數結束就恢復一年 NT$'+SUB.year.price+'</b>。',feat:()=>['<b>一次付清，終身有效</b>，不用續約','全部 '+TOTAL_N()+' 篇故事、語音朗讀、遊戲間全部遊戲','之後新增的故事和遊戲也都包含'],btn:p=>'立刻用 NT$'+p+' 開通終身版'}};
 const loyalHrs=()=>{try{return (LOYAL.st&&Number(LOYAL.st.hours))||loyalK().hours}catch(e){return 24}};
 const loyalK=()=>LOYAL_K[(LOYAL.st&&LOYAL.st.kind)||'loyal'];
 const loyalLeft=()=>{const o=LOYAL.st;return o&&o.ok&&o.until?Date.parse(o.until)-Date.now():0};
@@ -3768,7 +3768,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-pgnow]');i
    11/19 決定暫時只賣年票（月票畫面保留但不再有入口）。綠界一般信用卡一次付清，不自動扣款。主畫面推年票（顯示比月票省幾 %），月票要按「看月票方案」才看得到價格。
    提早續買，天數接在目前到期日之後。到期前 7 天提醒續買。 */
 (()=>{try{if(/[?&]subui=1/.test(location.search))rawStore.set('subui',1);if(/[?&]subui=0/.test(location.search))rawStore.set('subui',0)}catch(e){}})();
-const SUB={year:{price:899,orig:899,name:'年票',days:365,plan:'pass_year'},month:{price:89,orig:129,name:'月票',days:30,bonus:15,plan:'pass_month'}};
+const SUB={year:{price:599,orig:899,name:'年票',days:365,plan:'pass_year'},month:{price:89,orig:129,name:'月票',days:30,bonus:15,plan:'pass_month'}};
 const subSave=()=>Math.round((1-SUB.year.price/(SUB.month.price*12))*100);   /* 年票比買 12 張月票省幾 %（同為試營運價） */
 const subPerMonth=()=>Math.round(SUB.year.price/12);
 const SUB_N=()=>{try{return Math.floor(TOTAL_N()/100)*100}catch(e){return 600}};
@@ -3871,7 +3871,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261207c',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261207d',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
