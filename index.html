@@ -1748,7 +1748,7 @@ function payFailAsk(t){gcEvent('payfail-ask','付款未完成問卷');
 function payFailTip(k,plan){const retry=`<button class="btn" data-pay="${esc(plan)}">再試一次付款</button>`,rep=`<button class="btn ghost" data-payreport>回報付款問題</button>`;
   const M={card:['刷卡沒有成功','常見原因是卡片還沒開通網路交易、額度不足，或銀行擋下了這筆交易。可以換一張卡，或打給發卡銀行確認後再試一次。',retry+rep],
    otp:['沒收到驗證簡訊','驗證簡訊有時會延遲 1–2 分鐘，請確認手機收得到簡訊、號碼是發卡銀行登記的號碼。若一直收不到，可以換一張卡或聯絡發卡銀行。',retry+rep],
-   method:['謝謝這個意見','目前只能用信用卡付款，我們正在申請 TWQR（用各家銀行 App 掃碼付款），開放後會第一時間通知。',rep],
+   method:['謝謝這個意見','現在也可以用 ATM 轉帳或超商代碼付款了：在綠界付款頁選「ATM 櫃員機」或「超商代碼」，取號後 1 天內繳費，入帳就會自動開通。',rep],
    price:['謝謝回覆','想清楚再決定沒關係，免費的故事和遊戲都可以繼續用。',''],
    other:['告訴我們發生了什麼','按下面的按鈕回報，我們看到後會盡快回覆。',rep]};const m=M[k]||M.other;
   openModal(`<span class="kicker">付款</span><h2>${m[0]}</h2><p>${m[1]}</p><div class="acts">${m[2]}<button class="linkbtn" data-close style="align-self:center">關閉</button></div>`)}
@@ -1773,7 +1773,7 @@ async function payMissCheck(tries){try{let m=rawStore.get('payMiss',null);
   const xm=m.plan==='xmas'&&xmasOn(),ly=!xm&&(m.plan==='loyal'||m.plan==='newbie'||m.plan==='engage')&&loyalOn()&&loyalK().plan===m.plan,price=xm?XMAS.price:ly?loyalPrice():SUB.year.price;
   openModal(`<span class="kicker">付款還沒完成</span><h2>上次付款沒完成？<br>換個方式再試一次</h2>
    <p>上次的訂單沒有付款成功，所以還沒開通。大部分情況換個方式就會過：</p>
-   <ul class="paylist"><li><b>換一張信用卡</b>，或請發卡銀行開通網路交易</li><li><b>驗證簡訊沒收到</b>：等 1–2 分鐘，並確認是銀行登記的手機號碼</li><li><b>換個瀏覽器</b>：改用 Safari／Chrome，或用電腦再付一次</li></ul>
+   <ul class="paylist"><li><b>改用 ATM 轉帳或超商代碼</b>：在綠界付款頁選擇，不用信用卡</li><li><b>換一張信用卡</b>，或請發卡銀行開通網路交易</li><li><b>驗證簡訊沒收到</b>：等 1–2 分鐘，並確認是銀行登記的手機號碼</li><li><b>換個瀏覽器</b>：改用 Safari／Chrome，或用電腦再付一次</li></ul>
    <div class="acts">${xm?`<button class="btn" data-xmaspay data-payretry>再試一次・聖誕買一送一 NT$${price}</button>`:ly?`<button class="btn" data-loyalpay="retry" data-payretry>再試一次・${loyalK().name} NT$${price}</button>`:`<button class="btn" data-subpay="year" data-payretry>再試一次・一年方案 NT$${price}</button>`}<button class="btn ghost" data-payreport data-payretry="report">還是付不了，回報給我們</button><button class="linkbtn" data-close style="align-self:center">先不用</button></div>
    <p class="pricenote" style="margin:0">不會重複扣款：沒付成功的訂單不會收費。</p>`)}catch(e){}}
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-payretry]');if(b)gcEvent(b.dataset.payretry==='report'?'payretry-report':'payretry-go',b.dataset.payretry==='report'?'付款提醒：回報問題':'付款提醒：再試一次')},true);
@@ -1826,7 +1826,7 @@ function loyalModal(auto,note){if(!loyalOn())return;const K=loyalK(),hot=loyalHo
    <p class="loyal-why">${K.why()}</p>
    <ul class="paylist">${K.feat().map(f=>`<li>${f}</li>`).join('')}</ul></div>
    <div class="acts"><button class="btn loyal-btn" data-loyalpay="modal">${K.btn(loyalPrice())}</button><button class="linkbtn" data-close style="align-self:center">先不用，讓它倒數</button></div>
-   <p class="pricenote" style="margin:0">${K.big?'信用卡一次付清，由綠界處理付款。':'信用卡付款，由綠界處理。'}一個帳號，網頁版／App 版都能用。</p>`)}
+   <p class="pricenote" style="margin:0">可用<b>信用卡、ATM 轉帳、超商代碼</b>付款，由綠界處理。一個帳號，網頁版／App 版都能用。</p>`)}
 /* 2026-12-08 認真讀者專屬：非廣告進站、前 3 天內，當天讀滿 10 分鐘或讀 3 次 → 4 小時終身 NT$499（每台一次） */
 async function engPeek(v){if(rawStore.get('engFinal',0))return null;try{const r=await fetch(SB_URL+'/rest/v1/rpc/engage_peek',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+SB_KEY},body:JSON.stringify({p_vid:v})});if(!r.ok)return null;const e=await r.json();if(!e)return null;if(e.on===false)return null;if(e.final){rawStore.set('engFinal',1);return null}return e.ok&&e.until?Object.assign(e,{kind:'eng'}):null}catch(e){return null}}
 setInterval(async()=>{try{if(Date.now()-LOYAL.t0<300000||document.hidden)return;if(unlocked||window.BZ_APP||GROW_TEST||!subsOn()||loyalOn()||rawStore.get('engFinal',0))return;
@@ -1903,7 +1903,7 @@ function xmasModal(){if(!xmasOn())return;gcEvent('xmas-open','聖誕買一送一
    ${life?'':`<ul class="paylist"><li><b>${y}自己</b>：開通終身全功能，全部 ${TOTAL_N()} 篇故事、語音朗讀、遊戲間全部遊戲，之後新增的也包含</li><li><b>送一位朋友</b>：附一組終身解鎖碼，對方輸入就能開通，同樣是終身版</li></ul>`}
    <p class="pricenote" style="margin:0">活動只到 12/27 23:59，還剩 ${xmasDays()} 天。付款後禮物碼會直接顯示，也能在「帳號 → 我的聖誕禮物碼」隨時查看。</p>
    <div class="acts"><button class="btn" data-xmaspay>NT$${XMAS.price} 買一送一</button>${hasSbHint()?'<button class="btn ghost" data-xmasgifts>我的禮物碼</button>':''}<button class="linkbtn" data-close style="align-self:center">先看看</button></div>
-   <p class="pricenote" style="margin:0">信用卡一次付清，由綠界處理付款。一個帳號，網頁版／App 版都能用。</p></div>`)}
+   <p class="pricenote" style="margin:0">可用<b>信用卡、ATM 轉帳、超商代碼</b>付款，由綠界處理。一個帳號，網頁版／App 版都能用。</p></div>`)}
 /* 聖誕公告：活動期間，免費版（網頁版）每次開站都跳一次；跳過的那次不自動跳限時優惠視窗 */
 function xmasAnn(n){try{if(!xmasOn()||unlocked||XMAS.ann||payWaitOn())return;if(!modal.hidden||document.querySelector('.tq-ov')){if((n||0)<20)setTimeout(()=>xmasAnn((n||0)+1),1500);return}
   XMAS.ann=1;gcEvent('xmas-ann','聖誕公告：顯示');const y=genderize('妳');
@@ -3797,7 +3797,7 @@ async function offDownload(btn){if(!offOK()){toast('這個瀏覽器不支援離�
 async function offClear(){try{await caches.delete(OFF_CACHE)}catch(e){}rawStore.set('offT',[]);toast('已清除離線資料');if(typeof setOpen==='function'&&!modal.hidden)setOpen()}
 function offBar(){if(!offOK())return '';const on=offGet().includes(track);
   return on?`<div class="offbar on"><span>已下載「${esc(TRACKS[track].short)}」，沒有網路也能讀${unlocked?'':'免費篇章'}</span><button class="linkbtn" data-offdl>更新</button></div>`
-    :`<button class="offbar" data-offdl><b>下載「${esc(TRACKS[track].short)}」供離線閱讀</b><small>約 5 MB・搭捷運、飛機沒網路也能讀${unlocked?'':'（付費篇章需登入完整版）'}</small></button>`}
+    :`<button class="offbar" data-offdl><b>下載「${esc(TRACKS[track].short)}」供離線閱讀</b><small>約 5 MB・搭捷運、飛機沒網路也能讀${unlocked?'':(window.BZ_APP?'（完整版篇章需登入帳號）':'（付費篇章需登入完整版）')}</small></button>`}
 if(offGet().length&&offOK()){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
 /* 有下載過：每次有網路打開時，在背景把新版內容補進離線資料 */
 setTimeout(()=>{if(offGet().length&&navigator.onLine&&offOK()&&Date.now()-(+rawStore.get('offAt',0)||0)>6*3600e3){offFetchAll().then(()=>rawStore.set('offAt',Date.now())).catch(()=>{})}},8000);
@@ -3909,6 +3909,7 @@ function openSubPlans(){/* 2026-12-07：限時優惠倒數中，一律主打終�
      <ul class="sub-feat">${SUB_FEAT_F().map(f=>`<li>${f}</li>`).join('')}</ul>
    </div>
    <button class="btn" data-subpay="year">購買一年方案 NT$${SUB.year.price}</button>
+   <p class="pricenote" style="margin:0">可用<b>信用卡、ATM 轉帳、超商代碼</b>付款，由綠界處理。</p>
    <p class="pricenote" style="margin:0">${SUB_RULE}</p>
    <button class="linkbtn payrep-link" data-payreport>付款遇到問題？回報給我們</button>`)}
 function openSubMonth(){gcEvent('sub-view-month','看月票方案');
@@ -3986,7 +3987,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261208d',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261208f',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';

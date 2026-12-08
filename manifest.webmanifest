@@ -1,7 +1,7 @@
 {
  "name": "霸總教你背單字",
  "short_name": "霸總背單字",
- "description": "看短篇霸總小說，不知不覺背雅思單字",
+ "description": "看短篇霸總小說，不知不覺背多益、雅思、GRE 單字",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
