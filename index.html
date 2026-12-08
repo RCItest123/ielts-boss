@@ -1473,7 +1473,7 @@ async function openAccount(){let em='';try{await sbInit();em=sbUser&&sbUser.emai
   if(!sbUser){openLoginWhy();return}
   openModal(`<span class="kicker">Google 帳號</span><h2>已登入</h2><p style="margin:0">${esc(em)}</p>
    <p class="pricenote" style="margin:0">${unlocked||gamePass?'付費內容已綁定這個帳號，換手機登入同一個帳號就能恢復。':'購買後輸入解鎖碼，就會綁定這個帳號。'}<br>學習進度和生字本會自動同步到這個帳號，換手機、換瀏覽器登入就能接著讀。<br>登出後，這台裝置會回到免費版（閱讀進度會保留），重新登入就能恢復付費內容。</p>
-   <div class="acts">${(rawStore.get('xmasBuy',0)||xmasOn())?'<button class="btn ghost" data-xmasgifts>我的聖誕禮物碼</button>':''}<button class="btn ghost" data-sblogout>登出</button><button class="linkbtn" data-close style="align-self:center">關閉</button></div>`)}
+   <div class="acts">${payWaitOn()?'<button class="btn" data-pwshow>查看繳費資訊</button>':''}${(rawStore.get('xmasBuy',0)||xmasOn())?'<button class="btn ghost" data-xmasgifts>我的聖誕禮物碼</button>':''}<button class="btn ghost" data-sblogout>登出</button><button class="linkbtn" data-close style="align-self:center">關閉</button></div>`)}
 async function applyKey(k,d){await openVault(b64(k));rawStore.set('unlock',k);rawStore.set('unlockMeta',{v:(d&&d.ver)||null,exp:(d&&d.exp)||null});loadTrack(track);render()}
 /* 換鑰空窗期：伺服器同時給目前金鑰與前一把，哪把解得開就用哪把 */
 async function applyKeyResp(d){for(const k of [d&&d.key,d&&d.prev].filter(Boolean)){try{await applyKey(k,d);return true}catch(e){}}return false}
@@ -1762,7 +1762,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 async function payMissCheck(tries){try{let m=rawStore.get('payMiss',null);
   /* 這個版本上線前就下過單的人：用上一筆訂單編號補一次（只有登入中、伺服器確認沒付款才會提醒） */
   if(!m&&!unlocked&&!rawStore.get('payMissInit',0)){rawStore.set('payMissInit',1);const lo=rawStore.get('lastOrder','');if(lo){m={no:lo,plan:'pass_year',at:Date.now()-31*60e3,n:0,day:'',old:1};rawStore.set('payMiss',m)}}
-  if(!m||!m.no)return;const age=Date.now()-(m.at||0);
+  if(!m||!m.no)return;if(payWaitOn()&&rawStore.get('payWait',{}).no===m.no)return;const age=Date.now()-(m.at||0);
   if(unlocked||age>7*864e5||(m.n||0)>=3){rawStore.set('payMiss',null);return}
   if(age<30*60e3||m.day===dkey()||PAID_NO||window.BZ_APP||GROW_TEST)return;
   if(!modal.hidden||document.querySelector('.tq-ov')||['read','games','quiz'].includes(state.view)){if((tries||0)<8)setTimeout(()=>payMissCheck((tries||0)+1),8000);return}
@@ -1905,7 +1905,7 @@ function xmasModal(){if(!xmasOn())return;gcEvent('xmas-open','聖誕買一送一
    <div class="acts"><button class="btn" data-xmaspay>NT$${XMAS.price} 買一送一</button>${hasSbHint()?'<button class="btn ghost" data-xmasgifts>我的禮物碼</button>':''}<button class="linkbtn" data-close style="align-self:center">先看看</button></div>
    <p class="pricenote" style="margin:0">信用卡一次付清，由綠界處理付款。一個帳號，網頁版／App 版都能用。</p></div>`)}
 /* 聖誕公告：活動期間，免費版（網頁版）每次開站都跳一次；跳過的那次不自動跳限時優惠視窗 */
-function xmasAnn(n){try{if(!xmasOn()||unlocked||XMAS.ann)return;if(!modal.hidden||document.querySelector('.tq-ov')){if((n||0)<20)setTimeout(()=>xmasAnn((n||0)+1),1500);return}
+function xmasAnn(n){try{if(!xmasOn()||unlocked||XMAS.ann||payWaitOn())return;if(!modal.hidden||document.querySelector('.tq-ov')){if((n||0)<20)setTimeout(()=>xmasAnn((n||0)+1),1500);return}
   XMAS.ann=1;gcEvent('xmas-ann','聖誕公告：顯示');const y=genderize('妳');
   openModal(`<div class="xmas-box"><div class="xm-hero"><img src="xmas_a.webp" alt="" width="246" height="260"></div><span class="xb-tag big">聖誕限定公告</span><h2 class="xm-h"><span>買一送一</span>聖誕節，霸總送${y}一份大禮</h2>
    <p style="margin:0"><b>12/19 – 12/27 限定</b>，NT$${XMAS.price} 一次付清：</p>
@@ -1954,6 +1954,32 @@ async function xmasGifts(fromPay){try{await sbInit()}catch(e){toast('無法連�
     gcEvent('xmas-pay','聖誕買一送一：按付款');fbt('InitiateCheckout',{value:XMAS.price,currency:'TWD',content_name:'xmas'});payStart('xmas')},true);
 }catch(e){}})();
 /* XMAS_MOD_END */
+/* PAYWAIT_MOD 2026-12-08 ATM 轉帳／超商代碼：取號後顯示繳費資訊（期限 1 天），繳費入帳後下次開站自動開通 */
+function payWaitExp(w){try{let e=String(w&&w.pay&&w.pay.exp||'').trim().replace(/\//g,'-');if(!e)return (w&&w.at||0)+2*864e5;if(!/\d:\d/.test(e))e+=' 23:59:59';return Date.parse(e.replace(' ','T')+'+08:00')||((w.at||0)+2*864e5)}catch(x){return 0}}
+function payWaitOn(){try{const w=rawStore.get('payWait',null);return !!(w&&w.no&&!unlocked&&payWaitExp(w)>Date.now())}catch(e){return false}}
+function payWaitModal(no,pi){const atm=/^ATM/.test(pi.type||'')||!!pi.acc,y=genderize('妳'),exp=String(pi.exp||'').replace(/:\d\d$/,'');
+  openModal(`<span class="kicker">訂單已成立・等${y}繳費</span><h2>${atm?'ATM 轉帳繳費資訊':'超商繳費代碼'}</h2>
+   <div class="pw-box">${atm?`<div class="pw-r"><small>銀行代碼</small><b>${esc(pi.bank||'')}</b></div><div class="pw-r"><small>轉帳帳號</small><b class="pw-num">${esc(pi.acc||'')}</b><button class="btn ghost" data-pwcopy="${esc(pi.acc||'')}">複製</button></div>`:`<div class="pw-r"><small>繳費代碼</small><b class="pw-num">${esc(pi.code||'')}</b><button class="btn ghost" data-pwcopy="${esc(pi.code||'')}">複製</button></div>`}<div class="pw-r"><small>金額</small><b>NT$${esc(String(pi.amt||''))}</b></div><div class="pw-r"><small>繳費期限</small><b class="pw-exp">${esc(exp)}</b></div></div>
+   <p style="margin:0">${atm?'用網路銀行、手機銀行或 ATM 轉帳到上面的帳號，金額要一模一樣。':'到 7-11 ibon、全家 FamiPort、萊爾富 Life-ET 或 OK 超商的機台輸入代碼，列印繳費單後到櫃檯付款。'}</p>
+   <p class="pricenote" style="margin:0">入帳後會自動開通，不用回報。過了期限這組${atm?'帳號':'代碼'}就失效，要重新下單。</p>
+   <div class="acts"><button class="btn" data-pwcheck="${esc(no)}">我已繳費，確認開通</button><button class="btn ghost" data-close>知道了</button></div>`)}
+(function(){try{
+  const st=document.createElement('style');st.textContent=`.pw-box{display:flex;flex-direction:column;gap:8px;border:2px dashed #C9A24A;border-radius:14px;padding:12px 14px;text-align:left}.pw-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.pw-r small{width:4.8em;flex:none;opacity:.75}.pw-r b{font-size:17px}.pw-r .pw-num{font-size:19px;letter-spacing:1px;font-variant-numeric:tabular-nums}.pw-r .pw-exp{color:#B3202E}.pw-r .btn{padding:5px 12px;font-size:13px;min-height:0;margin-left:auto}`;document.head.appendChild(st);
+  document.addEventListener('click',async e=>{const t=e.target&&e.target.closest&&e.target.closest('[data-pwcopy],[data-pwcheck],[data-pwshow]');if(!t)return;e.preventDefault();e.stopPropagation();
+    if(t.hasAttribute('data-pwcopy')){const v=t.dataset.pwcopy;try{await navigator.clipboard.writeText(v);toast('已複製')}catch(x){try{const a=document.createElement('textarea');a.value=v;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();toast('已複製')}catch(y){toast('請長按號碼複製')}}return}
+    if(t.hasAttribute('data-pwshow')){const w=rawStore.get('payWait',null);if(w&&w.pay)payWaitModal(w.no,w.pay);return}
+    const no=t.dataset.pwcheck;let d=null;try{await sbInit();({data:d}=await sb.rpc('my_order',{p_trade_no:no}))}catch(x){}
+    if(d&&d.status==='paid'){payReturn(no);return}
+    toast('還沒收到入帳通知，入帳後會自動開通，請稍後再看')},true);
+  /* 開站時：有待繳費訂單就查一次，已入帳就直接開通；還沒繳就每次開站提醒一次 */
+  setTimeout(async()=>{try{const w=rawStore.get('payWait',null);if(!w||!w.no||PAID_NO||window.BZ_APP)return;
+    if(unlocked&&w.plan!=='xmas'){rawStore.set('payWait',null);return}
+    if(payWaitExp(w)<Date.now()-864e5){rawStore.set('payWait',null);return}
+    if(!hasSbHint())return;await sbInit();if(!sbUser)return;let d=null;try{({data:d}=await sb.rpc('my_order',{p_trade_no:w.no}))}catch(x){}
+    if(d&&d.status==='paid'){payReturn(w.no);return}
+    if(payWaitOn()&&modal.hidden&&!sessionStorage.getItem('pwShown')){try{sessionStorage.setItem('pwShown','1')}catch(x){}payWaitModal(w.no,w.pay)}}catch(e){}},4500);
+}catch(e){}})();
+/* PAYWAIT_MOD_END */
 async function payStart(plan){
   if(plan==='all'&&subsOn()){openSubPlans();return}
   if(INAPP){openInAppHint(null);return}
@@ -1983,7 +2009,8 @@ async function payReturn(no){
       if(k&&k.game&&!gamePass){gamePass=true;rawStore.set('gpass',1)}
       if(k&&k.ok&&k.key&&!unlocked)await applyKeyResp(k);
       else if(k&&k.ok&&unlocked){const m=rawStore.get('unlockMeta',{})||{};rawStore.set('unlockMeta',Object.assign({},m,{exp:k.exp||null}))}
-      {const pt=rawStore.get('payTry',null),ly=pt&&pt.no===no&&(pt.plan==='loyal'||pt.plan==='newbie'||pt.plan==='engage'||pt.plan==='xmas')?pt.plan:'';rawStore.set('payTry',null);rawStore.set('payMiss',null);gcEvent('ecpay-paid-'+(ly||d.plan),'綠界付款成功');fbBuy(ly||d.plan,no)}(d.plan==='xmas'?()=>{rawStore.set('xmasBuy',1);xmasGifts(true)}:d.plan==='game'?gamePassModal:unlockedModal)();heardAsk(no);return}
+      {const pt=rawStore.get('payTry',null),ly=pt&&pt.no===no&&(pt.plan==='loyal'||pt.plan==='newbie'||pt.plan==='engage'||pt.plan==='xmas')?pt.plan:'';rawStore.set('payTry',null);rawStore.set('payMiss',null);rawStore.set('payWait',null);gcEvent('ecpay-paid-'+(ly||d.plan),'綠界付款成功');fbBuy(ly||d.plan,no)}(d.plan==='xmas'?()=>{rawStore.set('xmasBuy',1);xmasGifts(true)}:d.plan==='game'?gamePassModal:unlockedModal)();heardAsk(no);return}
+    if(d&&d.status!=='paid'&&d.pay&&(d.pay.acc||d.pay.code)){rawStore.set('payWait',{no,plan:d.plan,pay:d.pay,at:Date.now()});rawStore.set('payMiss',null);gcEvent('ecpay-wait-'+(/^ATM/.test(d.pay.type||'')?'atm':'cvs'),'綠界取號：等繳費');payWaitModal(no,d.pay);return}
     await new Promise(r=>setTimeout(r,2000))}
   openModal(`<span class="kicker">訂單 ${esc(no)}</span><h2>還沒收到付款結果</h2><p>付款結果有時會晚幾分鐘送達，請稍後重新整理頁面，或用同一個 Google 帳號重新登入。</p><p>如果已經刷卡成功卻一直沒有開通，請按下面的按鈕回報，我們會盡快處理。</p><div class="acts"><button class="btn" data-payreport>回報付款問題</button><button class="btn ghost" data-close>知道了</button></div>`)}    // ← 小說付費版＋遊戲通行證 188 元商品連結
 const BUNDLE=()=>LIFE;
@@ -3959,7 +3986,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261208c',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261208d',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
