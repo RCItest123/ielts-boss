@@ -1885,7 +1885,7 @@ body.loyal-on #lifecd{display:none!important}
     document.getElementById('loyalN').textContent=K.name;document.getElementById('loyalP').textContent=loyalPrice();document.getElementById('loyalCap').textContent=hot?'最後 '+Math.max(1,Math.ceil(left/60000))+' 分鐘':K.tag;
     if(hot&&rawStore.get('loyalHot','')!==LOYAL.st.until&&idle){rawStore.set('loyalHot',LOYAL.st.until);LOYAL.auto=0;rawStore.set('loyalSeen',LOYAL.st.until);loyalModal(true);return}
     /* 2026-12-08 讀到故事結尾：跳一次「限時優惠還剩多久」（每輪優惠一次） */
-    if(free&&v==='read'&&rawStore.get('loyalEnd','')!==LOYAL.st.until){const ec=document.querySelector('.endcard');if(ec&&ec.getBoundingClientRect().top<innerHeight-120){rawStore.set('loyalEnd',LOYAL.st.until);LOYAL.auto=0;rawStore.set('loyalSeen',LOYAL.st.until);loyalModal(true,'讀完了！'+genderize('妳')+'的限時優惠還剩 '+loyalLeftTxt());return}}
+    if(false&&free&&v==='read'&&rawStore.get('loyalEnd','')!==LOYAL.st.until){/* 2026-12-09：先停用讀完故事的自動跳窗（12/8 按付款次數大幅下降，停用對照） */const ec=document.querySelector('.endcard');if(ec&&ec.getBoundingClientRect().top<innerHeight-120){rawStore.set('loyalEnd',LOYAL.st.until);LOYAL.auto=0;rawStore.set('loyalSeen',LOYAL.st.until);loyalModal(true,'讀完了！'+genderize('妳')+'的限時優惠還剩 '+loyalLeftTxt());return}}
     /* 新朋友：進站滿 20 秒才自動跳視窗，先讓他看到內容 */
     if(LOYAL.auto&&idle&&!XMAS.ann&&(!isNew||Date.now()-LOYAL.t0>20000)){LOYAL.auto=0;rawStore.set('loyalSeen',LOYAL.st.until);loyalModal(true)}}catch(e){}},1000);
   setTimeout(loyalPeek,window.__lo?700:3500)}catch(e){}})();
@@ -3987,7 +3987,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261208f',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261208g',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
