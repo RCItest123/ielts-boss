@@ -1981,6 +1981,7 @@ function payWaitModal(no,pi){const atm=/^ATM/.test(pi.type||'')||!!pi.acc,y=gend
 }catch(e){}})();
 /* PAYWAIT_MOD_END */
 async function payStart(plan){
+  if(window.BZ_APP){try{gcEvent('app-buy-blocked','App 版擋下付款')}catch(e){}appLockedModal();return}
   if(plan==='all'&&subsOn()){openSubPlans();return}
   if(INAPP){openInAppHint(null);return}
   /* 2026-12-08 連按付款只送一次，避免同一分鐘建立多筆訂單 */
@@ -3896,7 +3897,7 @@ function myStats(){let n=0,w=0;try{for(const t of TORDER){const T=TRACKS[t];if(!
   const dn=Object.keys(days||{}).filter(k=>(days[k]||[]).length).length;return {n,w,dn}}
 function myStatsCard(){if(unlocked)return '';const m=myStats();if(m.n<1)return '';const left=Math.max(0,TOTAL_N()-m.n);
   return `<div class="sub-mine"><b>${genderize('妳')}已經讀了 ${m.n} 篇${m.w?`、遇過 ${m.w} 個單字`:''}${m.dn>=2?`，學了 ${m.dn} 天`:''}</b><small>還有 ${left} 篇故事在等${genderize('妳')}。開通後不限篇數，今天就能接著讀。</small></div>`}
-function openSubPlans(){/* 2026-12-07：限時優惠倒數中，一律主打終身版 */try{if(loyalOn()){loyalModal(false);return}}catch(e){}gcEvent('sub-view-year','看方案（年票）');try{if(!unlocked&&myStats().n>=1)gcEvent('sub-view-mine','看方案（顯示個人累積）')}catch(e){}
+function openSubPlans(){/* 2026-12-09 App 版不販售：任何路徑開方案頁都改成登入提示 */if(window.BZ_APP){try{gcEvent('app-buy-blocked','App 版擋下方案頁')}catch(e){}appLockedModal();return}/* 2026-12-07：限時優惠倒數中，一律主打終身版 */try{if(loyalOn()){loyalModal(false);return}}catch(e){}gcEvent('sub-view-year','看方案（年票）');try{if(!unlocked&&myStats().n>=1)gcEvent('sub-view-mine','看方案（顯示個人累積）')}catch(e){}
   openModal(`<span class="kicker">全功能方案</span><h2>一年只要 NT$${SUB.year.price}</h2>
    ${myStatsCard()}
    ${xmasBanner()}
@@ -3987,7 +3988,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261208g',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261209a',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
