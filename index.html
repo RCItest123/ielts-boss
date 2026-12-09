@@ -1392,7 +1392,9 @@ function hasSbHint(){try{return !!localStorage.getItem(SB_LS)||/access_token=/.t
 const UA=navigator.userAgent||'';
 /* ---------- 網址搬家（舊網址 → en.bazonglearn.com） ---------- */
 const MV_OLD=['rcitest123.github.io','ielts-boss.pages.dev'],MV_NEW='https://en.bazonglearn.com/';
-const MIGRATE_MODE=0; /* 0=關閉 1=顯示搬家提示 2=自動帶進度轉址 */
+const MIGRATE_MODE=2; /* 0=關閉 1=顯示搬家提示 2=自動帶進度轉址（2026-12-09 開啟：舊網址一律轉到 en.bazonglearn.com） */
+const mvQS=()=>{try{return location.search.replace(/([?&])migrate=[^&]*(&|$)/,(m,a,b)=>b?a:'').replace(/[?&]$/,'')}catch(e){return ''}};
+const mvHasData=()=>{try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i)||'';if(/^dqs\.(days|saved|read|.+\.read|.+\.saved)$/.test(k)){const v=localStorage.getItem(k);if(v&&v.length>4)return true}}}catch(e){}return false};
 const IS_OLD=MV_OLD.indexOf(location.hostname)>=0,MV_FORCE=/[?&]migrate=1/.test(location.search);
 function mvShow(){return IS_OLD&&(MIGRATE_MODE>=1||MV_FORCE)}
 async function mvPack(){const D={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k||k.indexOf('dqs.')!==0)continue;const s=k.slice(4);if(['unlock','gpass','pendingCode','movedTo','mvDone','mvSeen'].indexOf(s)>=0)continue;D[s]=localStorage.getItem(k)}
@@ -1400,7 +1402,7 @@ async function mvPack(){const D={};for(let i=0;i<localStorage.length;i++){const 
   if(typeof CompressionStream!=='undefined'&&typeof DecompressionStream!=='undefined'){try{bytes=new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());tag='mz'}catch(e){}}
   let bin='';for(let i=0;i<bytes.length;i+=8192)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));
   return {tag,b64:btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}}
-async function mvURL(){const k=await mvPack();return MV_NEW+'#'+k.tag+'='+k.b64}
+async function mvURL(){const k=await mvPack();return MV_NEW+mvQS()+'#'+k.tag+'='+k.b64}
 /* 搬家碼：進度存到雲端 30 天，換瀏覽器或桌面 App 也能取回 */
 async function mvCode(){toast('產生搬家碼中…');let code=null;try{const k=await mvPack();await sbInit();const {data,error}=await sb.rpc('mig_put',{p_data:k.tag+':'+k.b64});if(!error)code=data}catch(e){}
   if(!code){toast('產生失敗，請確認網路後再試一次');return}
@@ -1419,7 +1421,7 @@ async function mvRedeem(btn){const i=document.getElementById('mvCodeIn'),m=docum
   btn.disabled=true;btn.textContent='讀取中…';let d=null;try{await sbInit();const r=await sb.rpc('mig_get',{p_code:code});d=r.data}catch(e){}
   if(!d||d.indexOf(':')<0){btn.disabled=false;btn.textContent='帶回我的進度';m.textContent='找不到這組搬家碼，或已超過 30 天。請回舊網址重新產生一組。';m.className='codemsg err';return}
   gcEvent('mv-redeem','輸入搬家碼成功');window.__mvImport(d.slice(0,2),d.slice(3),()=>location.reload())}
-async function mvGo(){toast('打包進度中，馬上帶你過去…');let u=MV_NEW;try{u=await mvURL()}catch(e){}rawStore.set('movedTo',Date.now());location.href=u}
+async function mvGo(){toast('打包進度中，馬上帶你過去…');let u=MV_NEW+mvQS();try{u=await mvURL()}catch(e){}rawStore.set('movedTo',Date.now());location.href=u}
 function mvModal(){openModal(`<span class="kicker">我們搬家了</span><h2>霸總搬新家了，你也跟上</h2><p style="margin:0">新網址：<b>en.bazonglearn.com</b></p>
    <ul class="paylist"><li>按下面的按鈕，<b>生字本、閱讀進度、打卡、收藏卡、學習積分</b>會一起帶過去</li><li>付費會員到新網址後，用<b>同一個 Google 帳號登入</b>，付費內容就會恢復</li><li>有把 App 加到手機桌面的，到新網址後請重新加一次</li></ul>
    <p class="pricenote" style="margin:0">請在常用的那台手機、那個瀏覽器按，進度才帶得過去。</p>
@@ -1427,7 +1429,7 @@ function mvModal(){openModal(`<span class="kicker">我們搬家了</span><h2>霸
    <div class="acts">${IS_STANDALONE?`<button class="btn" data-mvcode>用搬家碼搬家</button><button class="btn ghost" data-mvgo>直接帶過去</button>`:`<button class="btn" data-mvgo>帶著進度搬家</button><button class="btn ghost" data-mvcode>換手機或瀏覽器？用搬家碼</button>`}<button class="linkbtn" data-close style="align-self:center">下次再說</button></div>`)}
 function mvStartup(){
   if(rawStore.get('devLimit',0)){rawStore.set('devLimit',0);devLimitModal();return true}
-  if(IS_OLD&&MIGRATE_MODE>=2&&!MV_FORCE){if(rawStore.get('movedTo',0))location.replace(MV_NEW);else mvGo();return true}
+  if(IS_OLD&&MIGRATE_MODE>=2&&!MV_FORCE){/* 已搬過或沒有任何進度（新訪客）→ 直接轉址；有進度 → 打包帶過去 */if(rawStore.get('movedTo',0)||!mvHasData())location.replace(MV_NEW+mvQS());else mvGo();return true}
   if(mvShow()){const d=dkey();if(MV_FORCE||rawStore.get('mvSeen','')!==d){rawStore.set('mvSeen',d);mvModal();return true}return false}
   const m=rawStore.get('mvDone',null);if(m&&!m.shown){m.shown=1;rawStore.set('mvDone',m);
     if(m.err){openModal(`<span class="kicker">搬家</span><h2>進度沒有帶過來</h2><p>資料讀取失敗了。請回到舊網址再按一次「帶著進度搬家」，或直接在這裡繼續使用。</p><div class="acts"><button class="btn" data-close>知道了</button></div>`);return true}
@@ -3983,12 +3985,12 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
   try{if(await paidLoadCache()){loadTrack(track);render()}}catch(e){}
   if(hasSbHint()||PAID_NO||PAYGO)syncAccount().then(()=>{invSync();srcSync()}).catch(()=>{});
   if(DEL_Q){try{history.replaceState(null,'',location.pathname)}catch(e){}setTimeout(async()=>{try{await sbInit()}catch(e){}delAcctOpen()},700)}
-  setTimeout(()=>{if(window.__mvWait)return;if(TQ_Q){try{history.replaceState(null,'',location.pathname)}catch(e){}if(firstVisit)rawStore.set('tour1',0);go('games');setTimeout(TQ_open,300);return}if(GROW_Q){try{history.replaceState(null,'',location.pathname)}catch(e){}if(firstVisit)rawStore.set('tour1',0);go('games');setTimeout(qbStart,300);return}if(DL){try{history.replaceState(null,'',location.pathname)}catch(e){}if(byId[DL.s]){if(DL.m&&!isLocked(byId[DL.s])&&canRead(DL.s)){noteRead(DL.s);go('read',{id:DL.s,mode:DL.m,from:'list'})}else go('intro',{id:DL.s,from:'list'})}if(firstVisit){rawStore.set('tour1',0)}return}if(mvStartup())return;if(firstVisit){checkNew();openTypePicker(true)}else if(!announce()&&!checkNew()&&!cramExplain()&&!gameNews()&&!lastChance()&&!dailyQuote())dailyPrompt()},500)})();
+  setTimeout(()=>{if(window.__mvWait)return;/* 舊網址：不管帶什麼參數進來都先轉到新網址 */if(IS_OLD&&MIGRATE_MODE>=2&&!MV_FORCE){if(rawStore.get('movedTo',0)||!mvHasData())location.replace(MV_NEW+mvQS());else mvGo();return}if(TQ_Q){try{history.replaceState(null,'',location.pathname)}catch(e){}if(firstVisit)rawStore.set('tour1',0);go('games');setTimeout(TQ_open,300);return}if(GROW_Q){try{history.replaceState(null,'',location.pathname)}catch(e){}if(firstVisit)rawStore.set('tour1',0);go('games');setTimeout(qbStart,300);return}if(DL){try{history.replaceState(null,'',location.pathname)}catch(e){}if(byId[DL.s]){if(DL.m&&!isLocked(byId[DL.s])&&canRead(DL.s)){noteRead(DL.s);go('read',{id:DL.s,mode:DL.m,from:'list'})}else go('intro',{id:DL.s,from:'list'})}if(firstVisit){rawStore.set('tour1',0)}return}if(mvStartup())return;if(firstVisit){checkNew();openTypePicker(true)}else if(!announce()&&!checkNew()&&!cramExplain()&&!gameNews()&&!lastChance()&&!dailyQuote())dailyPrompt()},500)})();
 })();
 });
 </script>
 
-<script>(function(){var V='20261209a',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261209b',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
