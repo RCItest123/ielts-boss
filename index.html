@@ -1772,7 +1772,7 @@ async function payMissCheck(tries){try{let m=rawStore.get('payMiss',null);
   if(m.old&&!sure)return;
   if(!modal.hidden||unlocked)return;
   rawStore.set('payMiss',Object.assign({},m,{n:(m.n||0)+1,day:dkey()}));gcEvent('payretry-show','上次付款沒完成提醒');
-  const xm=m.plan==='xmas'&&xmasOn(),ly=!xm&&(m.plan==='loyal'||m.plan==='newbie'||m.plan==='engage')&&loyalOn()&&loyalK().plan===m.plan,price=xm?XMAS.price:ly?loyalPrice():SUB.year.price;
+  /* 2026-12-11：限時優惠倒數中，重試一律帶終身版優惠（之前會給一年方案） */const xm=m.plan==='xmas'&&xmasOn(),ly=!xm&&loyalOn(),price=xm?XMAS.price:ly?loyalPrice():SUB.year.price;
   openModal(`<span class="kicker">付款還沒完成</span><h2>上次付款沒完成？<br>換個方式再試一次</h2>
    <p>上次的訂單沒有付款成功，所以還沒開通。大部分情況換個方式就會過：</p>
    <ul class="paylist"><li><b>改用 ATM 轉帳或超商代碼</b>：在綠界付款頁選擇，不用信用卡</li><li><b>換一張信用卡</b>，或請發卡銀行開通網路交易</li><li><b>驗證簡訊沒收到</b>：等 1–2 分鐘，並確認是銀行登記的手機號碼</li><li><b>換個瀏覽器</b>：改用 Safari／Chrome，或用電腦再付一次</li></ul>
@@ -1990,7 +1990,7 @@ async function payStart(plan){
   if(payStart.busy&&Date.now()-payStart.busy<15000)return;payStart.busy=Date.now();try{return await _payStart(plan)}finally{if(!payStart.sent)payStart.busy=0}}
 async function _payStart(plan){
   try{await sbInit()}catch(e){toast('無法連線，請稍後再試');return}
-  if(!sbUser){rawStore.set('pendingPay',plan);toast('請先用 Google 登入，登入後會自動前往付款');await sbLogin();return}
+  if(!sbUser){rawStore.set('pendingPay',plan);try{rawStore.set('payPg',{p:window.BZ_pg?window.BZ_pg():'',at:Date.now()})}catch(e){}toast('請先用 Google 登入，登入後會自動前往付款');await sbLogin();return}
   toast('正在前往綠界付款頁…');
   let r=null;try{const {data:{session}}=await sb.auth.getSession();
     r=await fetch(SB_URL+'/functions/v1/ecpay-checkout',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+session.access_token},body:JSON.stringify({plan,vid:(plan==='loyal'||plan==='newbie'||plan==='engage')?rawStore.get('vid',''):undefined,src:(()=>{try{const l=rawStore.get('srcL',null),f=rawStore.get('src1',null),s=Object.assign({},(l&&l.src&&l.src!=='direct')?l:(f||l||{}));if(f&&f.src)s.first=f.src;return s}catch(e){return null}})()})}).then(x=>x.json())}catch(e){}
@@ -1999,7 +1999,7 @@ async function _payStart(plan){
   if(r&&r.err==='xmas_off'){XMAS.on=false;toast('聖誕活動已結束');return}
   if(r&&/^(loyal|newbie|engage)_/.test(r.err||'')){LOYAL.st=null;toast(/_used$/.test(r.err)?'這個優惠已經用另一個帳號下單過了':'這個限時優惠已經結束');openSubPlans();return}
   if(!r||!r.ok){toast(r&&r.err==='login'?'登入已過期，請重新登入後再試':'付款服務暫時無法使用，請稍後再試');return}
-  payStart.sent=1;rawStore.set('lastOrder',r.trade_no);rawStore.set('payTry',{no:r.trade_no,plan,at:Date.now()});rawStore.set('payMiss',{no:r.trade_no,plan,at:Date.now(),n:0,day:''});gcEvent('ecpay-start-'+plan,'前往綠界付款');
+  payStart.sent=1;try{const pp=rawStore.get('payPg',null),pg=(pp&&pp.p&&Date.now()-pp.at<20*60e3)?pp.p:(window.BZ_pg?window.BZ_pg():'');rawStore.set('payPg',null);if(window.BZ_payPg)window.BZ_payPg(pg,plan);gcEvent('pay-pg-'+String(pg||'x').replace(/[^a-z0-9]+/gi,'-'),'付款時所在畫面')}catch(e){}rawStore.set('lastOrder',r.trade_no);rawStore.set('payTry',{no:r.trade_no,plan,at:Date.now()});rawStore.set('payMiss',{no:r.trade_no,plan,at:Date.now(),n:0,day:''});gcEvent('ecpay-start-'+plan,'前往綠界付款');
   const f=document.createElement('form');f.method='POST';f.action=r.action;f.style.display='none';
   for(const k in r.params){const i=document.createElement('input');i.type='hidden';i.name=k;i.value=r.params[k];f.appendChild(i)}
   document.body.appendChild(f);f.submit()}
@@ -3426,13 +3426,15 @@ setTimeout(()=>{try{if(GROW_TEST)return;const day=dkey(),L=rawStore.get('srcL',n
   ['pointerdown','keydown','scroll','touchstart'].forEach(ev=>addEventListener(ev,()=>{lastAct=Date.now()},{passive:true,capture:true}));
   document.addEventListener('click',e=>{const t=e.target&&e.target.closest&&e.target.closest('[data-gopen]');if(t)gmId=String(t.dataset.gopen).replace(/[^a-z0-9_-]/gi,'').slice(0,20)},true);
   const kc=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))>>>0;return h.toString(36).slice(0,5)};
-  const CTA=[['data-subpay','sy'],['data-pay','py'],['data-subplans','sp'],['data-subyear','sp'],['data-plans','pl'],['data-lcdbuy','cd'],['data-buyinfo','bi'],['data-unlock','ul']];
-  document.addEventListener('click',e=>{try{const el=e.target&&e.target.closest&&e.target.closest('[data-subpay],[data-pay],[data-subplans],[data-subyear],[data-plans],[data-lcdbuy],[data-buyinfo],[data-unlock]');if(!el)return;const b=(CTA.find(x=>el.hasAttribute(x[0]))||['','x'])[1];
-    let m='page';const mo=document.getElementById('modal');if(mo&&!mo.hidden&&mo.contains(el)){const kk=mo.querySelector('.kicker');m=kk?kc(kk.textContent.trim()):'modal'}add(('cta:'+ctx()+':'+m+':'+b).slice(0,40),0,1)}catch(x){}},true);
+  const CTA=[['data-subpay','sy'],['data-pay','py'],['data-subplans','sp'],['data-subyear','sp'],['data-plans','pl'],['data-lcdbuy','cd'],['data-buyinfo','bi'],['data-unlock','ul'],['data-loyalpay','ly'],['data-loyalopen','lo'],['data-xmaspay','xm']];
+  document.addEventListener('click',e=>{try{const el=e.target&&e.target.closest&&e.target.closest('[data-subpay],[data-pay],[data-subplans],[data-subyear],[data-plans],[data-lcdbuy],[data-buyinfo],[data-unlock],[data-loyalpay],[data-loyalopen],[data-xmaspay]');if(!el)return;const b=(CTA.find(x=>el.hasAttribute(x[0]))||['','x'])[1];
+    let m='page';const mo=document.getElementById('modal');if(mo&&!mo.hidden&&mo.contains(el)){const kk=mo.querySelector('.kicker');m=kk?kc(kk.textContent.trim()):mo.querySelector('.loyal-box')?'offer':'modal'}add(('cta:'+ctx()+':'+m+':'+b).slice(0,40),0,1)}catch(x){}},true);
   const flush=()=>{const k=Object.keys(acc);if(!k.length)return;const items={};k.slice(0,20).forEach(x=>{items[x]=acc[x]});acc={};
     try{fetch(SB_URL+'/rest/v1/rpc/usage_add',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+SB_KEY},body:JSON.stringify({p_vid:vidOf(),p_paid:!!unlocked,p_items:items})}).catch(()=>{})}catch(e){}};
   setInterval(()=>{if(document.visibilityState!=='visible'){cur='';return}const c=ctx();if(c!==cur){cur=c;add(c,0,1)}if(Date.now()-lastAct<180000)add(c,5,0)},5000);
   setInterval(flush,60000);
+  /* 2026-12-11 記錄「在哪一頁按下付款」：pay:畫面:方案（匿名裝置編號，不含帳號） */
+  window.BZ_pg=()=>{try{return ctx()}catch(e){return ''}};window.BZ_payPg=(pg,plan)=>{try{add(('pay:'+(pg||ctx())+':'+plan).toLowerCase().slice(0,40),0,1);flush()}catch(e){}};
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){cur='';flush()}});addEventListener('pagehide',flush);
 }catch(e){}})();
 async function srcSync(){if(GROW_TEST)return;try{await sbInit();if(!sbUser)return;const f=rawStore.get('src1',null),l=rawStore.get('srcL',null);if(!f&&!l)return;
@@ -3990,7 +3992,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261209b',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261211a',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
