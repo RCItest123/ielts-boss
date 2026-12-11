@@ -1457,12 +1457,13 @@ function openA2hs(){
    <div class="acts"><button class="btn ghost" data-close>知道了</button></div>`);
   setTimeout(()=>{modalBox.scrollTop=0},40)}
 function siteURL(){return location.origin+location.pathname}
+document.addEventListener('click',e=>{try{const t=e.target&&e.target.closest&&e.target.closest('[data-extopen]');if(t)gcEvent('inapp-ext-'+t.dataset.extopen,'內建瀏覽器：按一鍵改用瀏覽器開啟')}catch(x){}},true);
 function openInAppHint(code){
   const app=IS_LINE?'LINE':/Instagram/i.test(UA)?'Instagram':/Threads|Barcelona/i.test(UA)?'Threads':/FBAN|FBAV|FB_IAB|Messenger/i.test(UA)?'Facebook':'這個 App';
-  let _q=(typeof srcQS==='function'?srcQS():'');let _ly=false;try{_ly=!!(typeof LOYAL!=='undefined'&&LOYAL.st&&loyalOn()&&rawStore.get('vid',''))}catch(e){}if(_ly){_q=_q.replace(/([?&])lo=[^&]*/,'').replace(/^&/,'?');_q+=(_q?'&':'?')+'lo='+rawStore.get('vid','');try{gcEvent(loyalK().ev+'-inapp','限時優惠：內建瀏覽器按付款')}catch(e){}}const ext=IS_LINE?siteURL()+(_q?_q+'&':'?')+'openExternalBrowser=1':IS_ANDROID?'intent://'+location.host+location.pathname+_q+'#Intent;scheme=https;package=com.android.chrome;end':'';
+  let _q=(typeof srcQS==='function'?srcQS():'');let _ly=false;try{_ly=!!(typeof LOYAL!=='undefined'&&LOYAL.st&&loyalOn()&&rawStore.get('vid',''))}catch(e){}if(_ly){_q=_q.replace(/([?&])lo=[^&]*/,'').replace(/^&/,'?');_q+=(_q?'&':'?')+'lo='+rawStore.get('vid','');try{gcEvent(loyalK().ev+'-inapp','限時優惠：內建瀏覽器按付款')}catch(e){}}const ext=IS_LINE?siteURL()+(_q?_q+'&':'?')+'openExternalBrowser=1':IS_ANDROID?'intent://'+location.host+location.pathname+_q+'#Intent;scheme=https;package=com.android.chrome;end':/* 2026-12-11 iPhone 的 IG／Threads／FB：一鍵改用 Safari 開啟 */IS_IOS?'x-safari-https://'+location.host+location.pathname+_q:'';const _saf=IS_IOS&&!IS_LINE;
   openModal(`<span class="kicker">請改用瀏覽器開啟</span><h2>${app} 裡無法用 Google 登入</h2>
    <p>${_ly?`Google 不允許在 ${app} 的內建瀏覽器登入。請用下面的方式改用 Safari 或 Chrome 打開，<b>限時優惠會跟著過去，倒數時間不變</b>。`:`Google 不允許在 ${app} 的內建瀏覽器登入。請用 Safari 或 Chrome 打開網站，再輸入解鎖碼。`}</p>
-   ${ext?`<a class="btn" href="${ext}" target="_blank" rel="noopener">用瀏覽器開啟</a>`:''}
+   ${ext?(_saf?`<a class="btn" href="${ext}" data-extopen="ios">用 Safari 開啟</a><p class="pricenote" style="margin:0">按了沒反應的話，請照下面的步驟操作。</p>`:`<a class="btn" href="${ext}" target="_blank" rel="noopener" data-extopen="${IS_LINE?'line':'android'}">用瀏覽器開啟</a>`):''}
    <ol class="inapp-steps"><li>點右上角（或右下角）的 <b>⋯</b> 選單</li><li>選「<b>在瀏覽器中開啟</b>」或「用 Safari／Chrome 開啟」</li><li>${_ly?'在新開的網頁會再看到優惠，按付款就可以':'在新開的網頁按「輸入解鎖碼」'}</li></ol>
    ${code?`<div class="sharebox">${esc(code)}</div><button class="btn ghost shsm" data-copytxt="${esc(code)}">複製我的解鎖碼</button>`:''}
    <button class="btn ghost shsm" data-copytxt="${esc(siteURL()+_q)}">${_ly?'複製優惠網址，貼到 Safari／Chrome':'複製網址，貼到瀏覽器'}</button>
@@ -3992,7 +3993,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261211a',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261211b',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
