@@ -1066,7 +1066,7 @@ function renderHome(){
   const demo=firstSentence((()=>{const R=S.filter(x=>x.paras);return R[2]||R[0]||TRACKS.toeic.stories[0]})());
   const cont=last&&byId[last.id]&&last.id!==tid&&!readSet[last.id]?`<button class="continue" data-go-intro="${last.id}"><span class="no">${String(last.id).padStart(2,'0')}</span><div><span class="eyebrow">繼續閱讀</span><strong>${esc(byId[last.id].title)}</strong></div></button>`:'';
   app.innerHTML=`<div class="view">
-  ${xmasBanner()}${loyalBanner()}
+  ${inappBar()}${xmasBanner()}${loyalBanner()}
   <section class="hero">
     <div class="brandrow"><div class="brand">${ICON.heart}${esc(TRACKS[track].name)}</div><div class="brandacts">${GEAR}${hasSbHint()?'<button class="loginbtn" data-account>帳號</button>':'<button class="loginbtn" data-loginwhy>登入</button>'}${typeBtn()}</div></div>
     <h1 class="bossline">${Q().hi1}</h1>
@@ -1450,13 +1450,20 @@ function openA2hs(){
   const ios=`<div class="a2-step"><b>iPhone／iPad（Safari）</b><ol><li>點畫面下方的「分享」按鈕 <span class="a2-ic">⬆︎</span></li><li>往下滑，選「<b>加入主畫面</b>」</li><li>按右上角「<b>新增</b>」</li></ol></div>`;
   const and=`<div class="a2-step"><b>Android（Chrome）</b><ol><li>點右上角 <span class="a2-ic">⋮</span> 選單</li><li>選「<b>加到主畫面</b>」或「<b>安裝應用程式</b>」</li><li>按「<b>新增</b>」或「<b>安裝</b>」</li></ol></div>`;
   openModal(`<span class="kicker">加到手機桌面</span><h2>像 App 一樣一鍵打開</h2>
-   ${INAPP?`<p class="ebbar">你現在在 LINE／IG／FB 裡，請先點右上角「⋯」選「<b>在瀏覽器中開啟</b>」，再照下面步驟。</p>`:''}
+   ${INAPP?`<p class="ebbar">你現在在 LINE／IG／FB 裡，請先改用瀏覽器開啟，再照下面步驟。${extOpenURL()?`<a href="#" data-extgo="a2hs">${extLabel()} ›</a>`:''}<br>按了沒反應的話：點右上角「⋯」選「<b>在瀏覽器中開啟</b>」。</p>`:''}
    ${a2hsEvt?'<button class="btn" data-a2hs-go>一鍵加到桌面</button>':''}
    ${IS_IOS?ios+and:and+ios}
    <p class="pricenote">iPhone 加到桌面後是獨立的空間，第一次打開請用同一個 Google 帳號登入，付費內容就會自動恢復。</p>
    <div class="acts"><button class="btn ghost" data-close>知道了</button></div>`);
   setTimeout(()=>{modalBox.scrollTop=0},40)}
 function siteURL(){return location.origin+location.pathname}
+/* 2026-12-12 內建瀏覽器：首頁最上方直接給「改用瀏覽器開啟」，不用等到按付款才看到 */
+function extOpenURL(){let q='';try{q=(typeof srcQS==='function'?srcQS():'')}catch(e){}try{if(LOYAL.st&&loyalOn()&&rawStore.get('vid','')){q=q.replace(/([?&])lo=[^&]*/,'').replace(/^&/,'?');q+=(q?'&':'?')+'lo='+rawStore.get('vid','')}}catch(e){}
+  return IS_LINE?siteURL()+(q?q+'&':'?')+'openExternalBrowser=1':IS_ANDROID?'intent://'+location.host+location.pathname+q+'#Intent;scheme=https;package=com.android.chrome;end':IS_IOS?'x-safari-https://'+location.host+location.pathname+q:''}
+function extLabel(){return (IS_IOS&&!IS_LINE)?'用 Safari 開啟':'用瀏覽器開啟'}
+function inappBar(){try{if(!INAPP||window.BZ_APP||!extOpenURL())return '';const app=IS_LINE?'LINE':/Instagram/i.test(UA)?'Instagram':/Threads|Barcelona/i.test(UA)?'Threads':/FBAN|FBAV|FB_IAB|Messenger/i.test(UA)?'Facebook':'這個 App';
+  return `<p class="ebbar inapp-bar" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span>${app} 裡無法登入和付款，請改用瀏覽器。</span><a href="#" data-extgo="bar" style="flex:none;margin:0;padding:7px 12px;border-radius:999px;background:#9A2B4A;color:#fff;text-decoration:none">${extLabel()}</a></p>`}catch(e){return ''}}
+document.addEventListener('click',e=>{try{const t=e.target&&e.target.closest&&e.target.closest('[data-extgo]');if(!t)return;e.preventDefault();const u=extOpenURL();gcEvent('inapp-extgo-'+t.dataset.extgo,'內建瀏覽器：按改用瀏覽器開啟（'+t.dataset.extgo+'）');if(u)location.href=u}catch(x){}},true);
 document.addEventListener('click',e=>{try{const t=e.target&&e.target.closest&&e.target.closest('[data-extopen]');if(t)gcEvent('inapp-ext-'+t.dataset.extopen,'內建瀏覽器：按一鍵改用瀏覽器開啟')}catch(x){}},true);
 function openInAppHint(code){
   const app=IS_LINE?'LINE':/Instagram/i.test(UA)?'Instagram':/Threads|Barcelona/i.test(UA)?'Threads':/FBAN|FBAV|FB_IAB|Messenger/i.test(UA)?'Facebook':'這個 App';
@@ -3448,9 +3455,13 @@ async function srcSync(){if(GROW_TEST)return;try{await sbInit();if(!sbUser)retur
 (()=>{const _om=openModal;openModal=function(html,burst){_om(html,burst);if(!modalBox.querySelector(':scope>.mx')){const b=document.createElement('button');b.className='mx';b.type='button';b.setAttribute('data-close','');b.setAttribute('aria-label','關閉');b.textContent='×';modalBox.appendChild(b)}}})();
 
 /* ---------- 首頁與遊戲間入口 ---------- */
+/* 2026-12-12 首頁「購買完整版」入口（取代邀請好友按鈕；不寫價格，點進去才看方案介紹）。
+   限時優惠倒數中上方已有橫幅，不重複顯示；付費用戶與 App 版不顯示。邀請好友只在有訂製機會可領時才出現。 */
+function homeBuyCard(){try{if(unlocked||window.BZ_APP||loyalOn())return '';return `<button class="home-gm home-buy" data-subplans style="margin:0;background:linear-gradient(135deg,#2A1B33,#5A2A4A);border:2px solid #F4D08A"><span class="ic" style="font-size:20px">♛</span><span><b style="font-size:16px;color:#F4D08A">購買完整版</b><small>全部故事無限讀、語音朗讀全文、遊戲間全部遊戲。點進來看介紹</small></span><span class="go" aria-hidden="true">›</span></button>`}catch(e){return ''}}
 function growHome(){const v=invGet();const c=cgToClaim(),l=cgLeft();
   return `<section class="grow" aria-label="邀請與考試倒數">${invRefBar()}${exCard()}
-   ${unlocked&&!c?'':`<button class="g-inv" data-ginv><span class="ic"><img src="img/custom_teaser.jpg?v=43a0434e" alt=""></span><span><b>邀請好友・送你訂製霸總情人</b><small>${c?'有 '+c+' 次訂製機會可以領取':l&&!gamePass?'還有 '+l+' 次訂製機會・已邀請 '+v.n+' 位':'你和朋友各得 1 次，用自己的名字當霸總小說主角'}</small></span>${c?'<span class="g-dot">領取</span>':'<span class="go" aria-hidden="true">›</span>'}</button>`}
+   ${homeBuyCard()}
+   ${!c?'':`<button class="g-inv" data-ginv><span class="ic"><img src="img/custom_teaser.jpg?v=43a0434e" alt=""></span><span><b>邀請好友・送你訂製霸總情人</b><small>${c?'有 '+c+' 次訂製機會可以領取':l&&!gamePass?'還有 '+l+' 次訂製機會・已邀請 '+v.n+' 位':'你和朋友各得 1 次，用自己的名字當霸總小說主角'}</small></span>${c?'<span class="g-dot">領取</span>':'<span class="go" aria-hidden="true">›</span>'}</button>`}
    ${GROW_TEST?'<button class="g-test" data-gtest>測試工具</button>':''}</section>`}
 GM_GAMES.push({id:'bossquiz',ic:'♛',name:'命定霸總測驗<span class="gm-hot gm-new">免費</span>',desc:'5 題測出妳的命定霸總類型，結果可以存成圖卡分享・不扣試玩次數'});
 
@@ -3993,7 +4004,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261211b',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261212a',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
