@@ -1082,7 +1082,7 @@ function renderHome(){
     <p>看霸道總裁短篇小說，把單字無痛放到腦子裡。每天一篇，零碎時間讀一段，單字自然記住。</p>
     ${heroFacts()}
   </section>
-  ${toeicCard('home')}
+  
   ${todayCard(tid)}
   ${cont}
   ${growHome()}
@@ -1101,9 +1101,9 @@ function renderHome(){
     <span class="eyebrow">試試看，點一下畫線的英文字</span>
     <div class="read story" style="font-size:17px"><p>${renderSegs(demo,'learn',-1)}</p></div>
   </div>
-  <button class="home-gm home-tq" data-gopen="toeicquiz"><span class="ic" style="font-weight:900;font-size:20px">測</span><span><b>多益單字小測驗</b>${(window.TOEIC_CD_TXT&&window.TOEIC_CD_TXT())?`<small style="color:#fff;font-weight:800;opacity:1;background:rgba(0,0,0,.28);display:inline-block;padding:1px 8px;border-radius:999px;margin:3px 0 2px">${window.TOEIC_CD_TXT()}</small>`:''}<small>從多益字庫隨機出 10 題，2 分鐘看你的程度，再推薦從哪裡讀起・免費</small></span><span class="go" aria-hidden="true">›</span></button>
+  
   <button class="home-gm" data-tab-go="games" style="margin-top:10px"><span class="ic"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="11" rx="5"/><path d="M7.5 11v3M6 12.5h3"/><circle cx="15.5" cy="11.5" r=".9" fill="currentColor"/><circle cx="17.5" cy="13.8" r=".9" fill="currentColor"/></svg></span><span><b>霸總遊戲間・加深記憶用</b><small>讀完故事再玩一局，用遊戲反覆回想今天的單字，記得更牢。</small></span><span class="go" aria-hidden="true">›</span></button>
-  ${unlocked?`<div class="unlocked-note">${ICON.lock.replace('M8 11V7a4 4 0 0 1 8 0v4','M8 11V7a4 4 0 0 1 7.5-1.9')}已解鎖完整版，全部故事與語音朗讀都能使用</div>`:`<section class="paywall home-pay"><span class="kicker">${ICON.lock} 完整版</span><h3>解鎖全部霸總故事</h3><p class="muted" style="margin:0">全部類型無限暢讀：一般版、BL 版、壞壞隱藏版、片語版、長篇連載，共 ${TOTAL_N()} 篇，還有語音朗讀全文和遊戲間全部遊戲。</p><div class="acts">${buyBtn()}<button class="btn ghost" data-unlock>輸入解鎖碼</button></div></section>`}
+  ${unlocked?`<div class="unlocked-note">${ICON.lock.replace('M8 11V7a4 4 0 0 1 8 0v4','M8 11V7a4 4 0 0 1 7.5-1.9')}已解鎖完整版，全部故事與語音朗讀都能使用</div>`:''}
   <button class="btn block" data-tab-go="${tid&&!isDoneToday()?'plan':'list'}">${tid&&!isDoneToday()?'看今日課表':'開始讀故事'}</button>
   ${IS_STANDALONE?'':`<button class="a2hs" data-a2hs><span class="ic">📲</span><span><b>把 App 加到手機桌面</b><small>像 App 一樣一鍵打開，不用再找網址</small></span><span class="go" aria-hidden="true">›</span></button>`}
   <footer class="author mini" aria-label="其他">
@@ -1838,7 +1838,7 @@ const loyalPriceRow=()=>{const K=loyalK();return `<div class="loyal-price"><div 
 function loyalCard(){if(!loyalOn())return '';const K=loyalK();return `<button class="loyal-card" data-loyalpay="plan"><span class="loyal-tag">${/限時/.test(K.tag)?K.tag:K.tag+'・限時'}・${loyalHrs()} 小時</span><b>${K.full} NT$${loyalPrice()}</b><small>一年方案原價 ${SUB.year.orig}，${K.sub()}</small><span class="loyal-left">倒數 <i class="loyal-t">${loyalFmt(loyalLeft())}</i>　時間到就收回</span></button>`}
 /* 2026-12-13 健檢：首屏說明免費額度與可切換類型、讀者人數；購買視窗加讀者人數與隱私權政策。付費用戶不顯示免費說明，App 版不顯示免費／付費字樣 */
 const READERS_TXT='已有超過千位讀者在這裡看霸總小說背單字';
-function heroFacts(){try{if(unlocked)return '';return `<p class="hero-facts" data-appok style="margin:10px 0 0;font-size:13.5px;line-height:1.7;color:var(--muted)">${window.BZ_APP?'':'<b style="color:var(--wine)">多益、雅思、GRE 各前 10 篇免費</b>（每天 2 篇），不用註冊。右上角「類型」可切換。<br>'}${READERS_TXT}</p>`}catch(e){return ''}}
+function heroFacts(){try{if(unlocked)return '';return `<p class="hero-facts" data-appok style="margin:10px 0 0;font-size:13.5px;line-height:1.7;color:var(--muted)">${READERS_TXT}</p>`}catch(e){return ''}}
 function trustNote(){return `<p class="pricenote trust-note" style="margin:0">${READERS_TXT}・<a href="privacy.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">隱私權政策</a></p>`}
 function loyalBanner(){if(!loyalOn())return '';const K=loyalK();return `<button class="loyal-banner" data-loyalopen><span class="lb-main"><span class="loyal-tag">${/限時/.test(K.tag)?K.tag:K.tag+'・限時'}</span><b${K.big?' class="bigname"':''}>${K.name} <span>NT$${loyalPrice()}</span></b><small>一年方案原價 ${SUB.year.orig}，${genderize('妳')}的專屬價只開 ${loyalHrs()} 小時</small></span><span class="lb-time"><small>剩下</small><i class="loyal-t">${loyalFmt(loyalLeft())}</i></span></button>`}
 function loyalModal(auto,note){if(!loyalOn())return;const K=loyalK(),hot=loyalHot();gcEvent(K.ev+(note?'-readend':auto?'-show':'-open'),K.tag+(note?'：讀完故事跳出':auto?'：自動跳出':'：點開'));
@@ -2929,7 +2929,7 @@ function renderIntro(){
    <div style="display:flex;flex-direction:column;gap:10px">
      <button class="btn block" data-read="learn">進入學習版</button>
      <button class="btn ghost block" data-read="review">直接挑戰複習版</button>
-   </div>${toeicCard('intro')}</div>`;
+   </div></div>`;
 }
 function renderRead(){
   const s=byId[state.id];if(isLocked(s)){state.view='intro';return renderIntro()}const mode=state.mode;last={id:s.id,mode};store.set('last',last);{const fk=track+':'+s.id;if(!fbSeen.has(fk)){fbSeen.add(fk);fbt('ViewContent',{content_name:s.title,content_category:track,content_ids:[fk]})}}
@@ -3470,7 +3470,8 @@ async function srcSync(){if(GROW_TEST)return;try{await sbInit();if(!sbUser)retur
 /* ---------- 首頁與遊戲間入口 ---------- */
 /* 2026-12-12 首頁「購買完整版」入口（取代邀請好友按鈕；不寫價格，點進去才看方案介紹）。
    限時優惠倒數中上方已有橫幅，不重複顯示；付費用戶與 App 版不顯示。邀請好友只在有訂製機會可領時才出現。 */
-function homeBuyCard(){try{if(unlocked||window.BZ_APP||loyalOn())return '';return `<button class="home-gm home-buy" data-subplans style="margin:0;background:linear-gradient(135deg,#2A1B33,#5A2A4A);border:2px solid #F4D08A"><span class="ic" style="font-size:20px">♛</span><span><b style="font-size:16px;color:#F4D08A">購買完整版</b><small>全部故事無限讀、語音朗讀全文、遊戲間全部遊戲。點進來看介紹</small></span><span class="go" aria-hidden="true">›</span></button>`}catch(e){return ''}}
+function homeBuyCard(){try{if(unlocked||window.BZ_APP)return '';const on=loyalOn();
+  return `<section class="paywall home-pay home-buy" style="border:2px solid var(--wine)"><span class="kicker">${ICON.lock} 完整版</span><h3>解鎖全部霸總故事</h3><p class="muted" style="margin:0">全部類型無限暢讀，共 ${TOTAL_N()} 篇，還有語音朗讀全文和遊戲間全部遊戲。</p><div class="acts">${on?`<button class="btn" data-loyalopen>${loyalPrice()}終身版買斷</button>`:`<button class="btn" data-subplans>解鎖完整版</button>`}<button class="linkbtn" data-unlock style="align-self:center">已購買？輸入解鎖碼</button></div></section>`}catch(e){return ''}}
 function growHome(){const v=invGet();const c=cgToClaim(),l=cgLeft();
   return `<section class="grow" aria-label="邀請與考試倒數">${invRefBar()}${exCard()}
    ${homeBuyCard()}
@@ -4018,7 +4019,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261213c',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261213e',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
