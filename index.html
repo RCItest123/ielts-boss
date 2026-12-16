@@ -1981,7 +1981,7 @@ async function xmasGifts(fromPay){try{await sbInit()}catch(e){toast('無法連�
 .xmas-codes{display:flex;flex-direction:column;gap:8px}.xc-row{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1.5px dashed #C9A24A;border-radius:12px;padding:8px 10px}
 .xc-row code{font-size:17px;font-weight:800;letter-spacing:1px}.xc-row.used{opacity:.55}.xc-row .btn{padding:6px 10px;font-size:13px;min-height:0}`;document.head.appendChild(st);
   try{if(/[?&]xmastest=1/.test(location.search))sessionStorage.setItem('xmt','1');if(sessionStorage.getItem('xmt')==='1')XMAS.test=1}catch(e){}
-  fetch(SB_URL+'/rest/v1/rpc/xmas_info',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+SB_KEY},body:'{}'}).then(r=>r.ok?r.json():null).then(d=>{if(!d)return;XMAS.on=!!d.on;if(d.price)XMAS.price=Number(d.price)||499;if(d.end)XMAS.end=Date.parse(d.end);if(d.start)XMAS.start=Date.parse(d.start);if(xmasOn()){try{if(state.view==='home'&&modal.hidden)render()}catch(e){}setTimeout(()=>xmasAnn(0),2500)}}).catch(()=>{});
+  fetch(SB_URL+'/rest/v1/rpc/xmas_info',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+SB_KEY},body:'{}'}).then(r=>r.ok?r.json():null).then(d=>{if(!d)return;XMAS.on=!!d.on;if(d.price)XMAS.price=Number(d.price)||499;if(d.end)XMAS.end=Date.parse(d.end);if(d.start)XMAS.start=Date.parse(d.start);if(xmasOn()){try{if(state.view==='home'&&modal.hidden)render()}catch(e){}/* 2026-12-16 廣告網址帶 xm=1：進站直接開買一送一購買視窗（不先跳公告） */let xd=false;try{xd=/[?&]xm=1(&|$)/.test(location.search)}catch(e){}if(xd&&!unlocked){const go=n=>{try{if(XMAS.ann||payWaitOn())return;if(!modal.hidden||document.querySelector('.tq-ov')){if(n<20)setTimeout(()=>go(n+1),1000);return}XMAS.ann=1;gcEvent('xmas-direct','聖誕買一送一：廣告直接開');xmasSnow();xmasModal()}catch(e){}};setTimeout(()=>go(0),900)}else setTimeout(()=>xmasAnn(0),2500)}}).catch(()=>{});
   document.addEventListener('click',e=>{const t=e.target&&e.target.closest&&e.target.closest('[data-xmasopen],[data-xmaspay],[data-xmasgifts],[data-giftcopy],[data-giftshare]');if(!t)return;e.preventDefault();e.stopPropagation();
     if(t.hasAttribute('data-xmasopen')){xmasModal();return}
     if(t.hasAttribute('data-xmasgifts')){xmasGifts(false);return}
@@ -4034,7 +4034,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261216d',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261216e',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
