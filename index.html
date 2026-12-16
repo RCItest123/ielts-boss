@@ -1855,6 +1855,8 @@ async function engPeek(v){if(rawStore.get('engFinal',0))return null;try{const r=
 setInterval(async()=>{try{if(Date.now()-LOYAL.t0<300000||document.hidden)return;if(unlocked||window.BZ_APP||GROW_TEST||!subsOn()||loyalOn()||rawStore.get('engFinal',0))return;
   const v=rawStore.get('vid','');if(!/^[A-Za-z0-9]{8,64}$/.test(v))return;const d=await engPeek(v);if(!d||loyalOn())return;
   LOYAL.st=d;if(rawStore.get('loyalSeen','')!==d.until)LOYAL.auto=1;gcEvent('engage-get','認真讀者專屬：達標');try{if(state.view==='home'&&modal.hidden)render()}catch(e){}}catch(e){}},120000);
+/* 2026-12-16 按「解鎖完整版」時，如果限時優惠還沒查完（剛登入回來、剛換瀏覽器），先等查完再開方案頁，避免有優惠的人買到原價 */
+async function offerReady(){try{if(LOYAL.peeked||LOYAL.st||unlocked||window.BZ_APP)return;const t0=Date.now();while(!/^[A-Za-z0-9]{8,64}$/.test(rawStore.get('vid',''))&&Date.now()-t0<1800)await new Promise(r=>setTimeout(r,150));await Promise.race([loyalPeek(),new Promise(r=>setTimeout(r,2500))])}catch(e){}}
 async function loyalPeek(){try{if(unlocked||window.BZ_APP||GROW_TEST||!subsOn())return;const v=rawStore.get('vid','');if(!/^[A-Za-z0-9]{8,64}$/.test(v))return;
   /* 從 IG／Threads 內建瀏覽器換到 Safari／Chrome：把原本那台的倒數帶過來（網址上的 lo） */
   try{const lo=window.__lo||'';if(/^[A-Za-z0-9]{8,64}$/.test(lo)&&lo!==v&&!LOYAL.linked){LOYAL.linked=1;const lr=await fetch(SB_URL+'/rest/v1/rpc/offer_link',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+SB_KEY},body:JSON.stringify({p_from:lo,p_to:v})}).then(x=>x.json()).catch(()=>null);if(lr&&lr.ok)gcEvent('loyal-link','限時優惠：換瀏覽器帶過來');try{const q=location.search.replace(/([?&])lo=[^&]*(&|$)/,(m,a,b)=>b?a:'').replace(/[?&]$/,'');history.replaceState(history.state,'',location.pathname+q+location.hash)}catch(e){}}}catch(e){}
@@ -1863,7 +1865,7 @@ async function loyalPeek(){try{if(unlocked||window.BZ_APP||GROW_TEST||!subsOn())
   let psrc='';try{const L=rawStore.get('srcL',null)||{},F=rawStore.get('src1',null)||{};psrc=String((L.src&&L.src!=='direct')?L.src:(F.src||'')).slice(0,40)}catch(e){}
   let d=await ask('newbie_peek');if(d)d.kind='new';else{d=await ask('loyal_peek');if(d)d.kind='loyal'}
   if(!d)d=await engPeek(v);
-  if(!d)return;LOYAL.st=d;if(rawStore.get('loyalSeen','')!==d.until)LOYAL.auto=1;try{if(state.view==='home'&&modal.hidden)render()}catch(e){}}catch(e){}}
+  LOYAL.peeked=1;if(!d)return;LOYAL.st=d;if(rawStore.get('loyalSeen','')!==d.until)LOYAL.auto=1;try{if(state.view==='home'&&modal.hidden)render()}catch(e){}}catch(e){}}
 (function(){try{const st=document.createElement('style');st.textContent=`
 #loyalcd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:27;background:linear-gradient(135deg,#2A1B33,#5A2A4A);color:#fff;border:2px solid #F4D08A;border-radius:999px;box-shadow:0 10px 26px -8px rgba(0,0,0,.55);padding:10px 18px;font-size:14px;white-space:nowrap;max-width:calc(100vw - 20px);display:flex;gap:10px;align-items:center;animation:loyalPulse 1.6s ease-in-out infinite}
 #loyalcd[hidden]{display:none}#loyalcd b{color:#F4D08A;font-size:15px}#loyalcd i{font-style:normal;font-weight:900;font-size:16px;font-variant-numeric:tabular-nums;color:#fff;background:#B3202E;border-radius:8px;padding:2px 8px}
@@ -1913,9 +1915,12 @@ body.loyal-on #lifecd{display:none!important}
     if(LOYAL.auto&&idle&&!XMAS.ann&&(!isNew||Date.now()-LOYAL.t0>(AD_LAND?10000:20000))){LOYAL.auto=0;rawStore.set('loyalSeen',LOYAL.st.until);loyalModal(true)}}catch(e){}},1000);
   setTimeout(loyalPeek,window.__lo?700:AD_LAND?1700:3500)}catch(e){}})();
 /* LOYAL_MOD_END */
-/* XMAS_MOD 2026-12-08 聖誕買一送一：12/19–12/27，NT$499 自己終身＋送 1 組終身禮物解鎖碼（已是終身 → 2 組）。
+/* XMAS_MOD 2026-12-08 聖誕買一送一：12/17–12/27（2026-12-15 提前；日期一律讀後台 xmas_cfg，網頁不寫死），NT$499 自己終身＋送 1 組終身禮物解鎖碼（已是終身 → 2 組）。
    綠界付款成功由 grant_order 自動產生禮物碼；在「帳號 → 我的聖誕禮物碼」隨時可查。手機 App 版不顯示。 */
-const XMAS={on:false,price:499,end:0};
+const XMAS={on:false,price:499,end:0,start:0};
+const xmasMD=t=>{const d=new Date(t+8*3600e3);return (d.getUTCMonth()+1)+'/'+d.getUTCDate()};
+const xmasRange=()=>(XMAS.start?xmasMD(XMAS.start):'12/17')+' – '+(XMAS.end?xmasMD(XMAS.end):'12/27');
+const xmasEndTxt=()=>(XMAS.end?xmasMD(XMAS.end):'12/27')+' 23:59';
 const xmasOn=()=>{try{return !window.BZ_APP&&!GROW_TEST&&(XMAS.on||XMAS.test)&&(XMAS.test||!XMAS.end||Date.now()<XMAS.end)}catch(e){return false}};
 const xmasLife=()=>{try{return !!unlocked&&!((rawStore.get('unlockMeta',{})||{}).exp)}catch(e){return false}};
 const xmasDays=()=>Math.max(1,Math.ceil(((XMAS.end||Date.now())-Date.now())/864e5));
@@ -1924,16 +1929,16 @@ function xmasModal(){if(!xmasOn())return;gcEvent('xmas-open','聖誕買一送一
   openModal(`<div class="xmas-box"><div class="xm-hero"><img src="xmas_b.webp" alt="" width="285" height="300"></div><span class="xb-tag big">聖誕限定</span><h2 class="xm-h"><span>買一送一</span>${y}讀，也送一份</h2>
    <p style="margin:0">NT$${XMAS.price} 一次付清，${life?'<b>'+y+'已經是終身版</b>，這次會直接給 '+y+' <b>2 組</b>終身解鎖碼，送兩個人。':'包含：'}</p>
    ${life?'':`<ul class="paylist"><li><b>${y}自己</b>：開通終身全功能，全部 ${TOTAL_N()} 篇故事、語音朗讀、遊戲間全部遊戲，之後新增的也包含</li><li><b>送一位朋友</b>：附一組終身解鎖碼，對方輸入就能開通，同樣是終身版</li></ul>`}
-   <p class="pricenote" style="margin:0">活動只到 12/27 23:59，還剩 ${xmasDays()} 天。付款後禮物碼會直接顯示，也能在「帳號 → 我的聖誕禮物碼」隨時查看。</p>
+   <p class="pricenote" style="margin:0">活動只到 ${xmasEndTxt()}，還剩 ${xmasDays()} 天。付款後禮物碼會直接顯示，也能在「帳號 → 我的聖誕禮物碼」隨時查看。</p>
    <div class="acts"><button class="btn" data-xmaspay>NT$${XMAS.price} 買一送一</button>${hasSbHint()?'<button class="btn ghost" data-xmasgifts>我的禮物碼</button>':''}<button class="linkbtn" data-close style="align-self:center">先看看</button></div>
    <p class="pricenote" style="margin:0">可用<b>信用卡、ATM 轉帳、超商代碼</b>付款，由綠界處理。一個帳號，網頁版／App 版都能用。</p></div>`)}
 /* 聖誕公告：活動期間，免費版（網頁版）每次開站都跳一次；跳過的那次不自動跳限時優惠視窗 */
 function xmasAnn(n){try{if(!xmasOn()||unlocked||XMAS.ann||payWaitOn())return;if(!modal.hidden||document.querySelector('.tq-ov')){if((n||0)<20)setTimeout(()=>xmasAnn((n||0)+1),1500);return}
   XMAS.ann=1;gcEvent('xmas-ann','聖誕公告：顯示');const y=genderize('妳');
   openModal(`<div class="xmas-box"><div class="xm-hero"><img src="xmas_a.webp" alt="" width="246" height="260"></div><span class="xb-tag big">聖誕限定公告</span><h2 class="xm-h"><span>買一送一</span>聖誕節，霸總送${y}一份大禮</h2>
-   <p style="margin:0"><b>12/19 – 12/27 限定</b>，NT$${XMAS.price} 一次付清：</p>
+   <p style="margin:0"><b>${xmasRange()} 限定</b>，NT$${XMAS.price} 一次付清：</p>
    <ul class="paylist"><li><b>${y}自己</b>：開通<b>終身全功能</b>，全部 ${TOTAL_N()} 篇故事、語音朗讀、遊戲間全部遊戲，之後新增的也都包含，不用續約</li><li><b>再送一位朋友</b>：附一組<b>終身解鎖碼</b>，傳給閨蜜、同學、一起考試的戰友，對方輸入就能開通</li><li>付款後解鎖碼立刻顯示，按一下就能分享給朋友</li></ul>
-   <p class="pricenote" style="margin:0">一年才一次的聖誕檔期，<b>12/27 23:59 結束</b>後就沒有買一送一了。</p>
+   <p class="pricenote" style="margin:0">一年才一次的聖誕檔期，<b>${xmasEndTxt()} 結束</b>後就沒有買一送一了。</p>
    <div class="acts"><button class="btn xm-btn" data-xmasopen>看聖誕買一送一</button><button class="linkbtn" data-close style="align-self:center">晚點再說</button></div></div>`)}catch(e){}}
 function xmasMsg(c){return '送'+'你一份聖誕禮物：霸總教你背單字「終身全功能」！\n打開 https://en.bazonglearn.com ，按「輸入解鎖碼」，輸入：'+c+'\n（用 Google 登入後就會綁定，每組只能用一次）'}
 async function xmasGifts(fromPay){try{await sbInit()}catch(e){toast('無法連線，請稍後再試');return}
@@ -1965,7 +1970,7 @@ async function xmasGifts(fromPay){try{await sbInit()}catch(e){toast('無法連�
 .xmas-codes{display:flex;flex-direction:column;gap:8px}.xc-row{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1.5px dashed #C9A24A;border-radius:12px;padding:8px 10px}
 .xc-row code{font-size:17px;font-weight:800;letter-spacing:1px}.xc-row.used{opacity:.55}.xc-row .btn{padding:6px 10px;font-size:13px;min-height:0}`;document.head.appendChild(st);
   try{if(/[?&]xmastest=1/.test(location.search))XMAS.test=1}catch(e){}
-  fetch(SB_URL+'/rest/v1/rpc/xmas_info',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+SB_KEY},body:'{}'}).then(r=>r.ok?r.json():null).then(d=>{if(!d)return;XMAS.on=!!d.on;if(d.price)XMAS.price=Number(d.price)||499;if(d.end)XMAS.end=Date.parse(d.end);if(xmasOn()){try{if(state.view==='home'&&modal.hidden)render()}catch(e){}setTimeout(()=>xmasAnn(0),2500)}}).catch(()=>{});
+  fetch(SB_URL+'/rest/v1/rpc/xmas_info',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+SB_KEY},body:'{}'}).then(r=>r.ok?r.json():null).then(d=>{if(!d)return;XMAS.on=!!d.on;if(d.price)XMAS.price=Number(d.price)||499;if(d.end)XMAS.end=Date.parse(d.end);if(d.start)XMAS.start=Date.parse(d.start);if(xmasOn()){try{if(state.view==='home'&&modal.hidden)render()}catch(e){}setTimeout(()=>xmasAnn(0),2500)}}).catch(()=>{});
   document.addEventListener('click',e=>{const t=e.target&&e.target.closest&&e.target.closest('[data-xmasopen],[data-xmaspay],[data-xmasgifts],[data-giftcopy],[data-giftshare]');if(!t)return;e.preventDefault();e.stopPropagation();
     if(t.hasAttribute('data-xmasopen')){xmasModal();return}
     if(t.hasAttribute('data-xmasgifts')){xmasGifts(false);return}
@@ -3981,8 +3986,7 @@ function subRenewNudge(){if(!subsOn()||!unlocked)return;const m=rawStore.get('un
    <p>${twDate(m.exp)} 23:59 到期，之後會回到免費版，閱讀進度和生字本都會保留。現在續買，天數會接在後面。</p>
    <div class="acts"><button class="btn" data-subplans>續買</button><button class="linkbtn" data-close style="align-self:center">之後再說</button></div>`)}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-subplans],[data-submonth],[data-subyear],[data-subpay],[data-mysub]');if(!t)return;
-  if(t.hasAttribute('data-subplans')||t.hasAttribute('data-subyear')){openSubPlans();return}
-  if(t.hasAttribute('data-submonth')){openSubPlans();return}
+  if(t.hasAttribute('data-subplans')||t.hasAttribute('data-subyear')||t.hasAttribute('data-submonth')){offerReady().then(()=>openSubPlans());return}
   if(t.hasAttribute('data-subpay')){const p=SUB[t.dataset.subpay].plan;gcEvent('sub-start-'+p,'開始購買票券');payStart(p);return}
   if(t.hasAttribute('data-mysub')){openMySub();return}});
 {
@@ -4019,7 +4023,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261213e',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261216a',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
