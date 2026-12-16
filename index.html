@@ -1967,8 +1967,8 @@ async function xmasGifts(fromPay){try{await sbInit()}catch(e){toast('無法連�
 .xb-pic{position:absolute;right:-6px;bottom:0;height:172px;width:154px;display:flex;align-items:flex-end;justify-content:center}.xb-pic img{height:172px;width:auto;display:block}
 .xb-tag.big{align-self:center;background:#C8102E;color:#fff;font-size:16px;padding:5px 16px;margin:0}
 .xmas-box{display:flex;flex-direction:column;gap:10px}.xmas-box h2{margin:0}
-#modalBox:has(.xmas-box){border:3px solid #C8102E;box-shadow:0 0 0 4px #F4D08A,0 24px 60px -18px rgba(120,10,24,.6);overflow:visible;background-image:radial-gradient(circle at 50% 0,rgba(200,16,46,.10),rgba(200,16,46,0) 55%)}
-.xm-gar{display:block;width:calc(100% + 56px);max-width:none;margin:-46px -28px -64px;pointer-events:none;position:relative;z-index:2;filter:drop-shadow(0 6px 8px rgba(0,0,0,.18))}
+#modalBox:has(.xmas-box){border:3px solid #C8102E;box-shadow:0 0 0 4px #F4D08A,0 24px 60px -18px rgba(120,10,24,.6);background-image:radial-gradient(circle at 50% 0,rgba(200,16,46,.10),rgba(200,16,46,0) 55%)}
+.xm-gar{display:block;width:calc(100% + 44px);max-width:none;margin:-28px -22px -58px;pointer-events:none;position:relative;z-index:2;filter:drop-shadow(0 6px 8px rgba(0,0,0,.18))}
 .xmas-banner-wrap{position:relative;margin-top:30px}.xmas-banner-wrap .xmas-banner{padding-top:44px}.xmas-banner-wrap .xm-gar{position:absolute;left:-10px;right:-10px;top:-30px;width:calc(100% + 20px);margin:0;z-index:3}
 .xm-red{color:#C8102E;font-size:1.12em;font-weight:900;background:linear-gradient(transparent 62%,#FFE08A 62%);padding:0 2px}
 #xmsnow{position:fixed;inset:0;z-index:9999;pointer-events:none;overflow:hidden;transition:opacity 1.1s}#xmsnow.out{opacity:0}
@@ -4034,7 +4034,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261216c',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261216d',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
