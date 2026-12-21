@@ -1924,10 +1924,14 @@ const xmasGar=()=>`<img class="xm-gar" src="${XMAS_G}" alt="" aria-hidden="true"
 function xmasSnow(){try{if(document.getElementById('xmsnow')||(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches))return;const d=document.createElement('div');d.id='xmsnow';d.setAttribute('aria-hidden','true');let h='';for(let i=0;i<46;i++){const z=6+(i*7)%13,g=i%6===0;h+=`<i class="${g?'g':''}" style="left:${(i*23+7)%100}%;width:${z}px;height:${z}px;animation-duration:${(4.2+(i%7)*.55).toFixed(2)}s;animation-delay:${((i%11)*.28).toFixed(2)}s"></i>`}d.innerHTML=h;document.body.appendChild(d);setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),1200)},8500)}catch(e){}}
 const xmasMD=t=>{const d=new Date(t+8*3600e3);return (d.getUTCMonth()+1)+'/'+d.getUTCDate()};
 const xmasRange=()=>(XMAS.start?xmasMD(XMAS.start):'12/17')+' – '+(XMAS.end?xmasMD(XMAS.end):'12/27');
-const xmasEndTxt=()=>(XMAS.end?xmasMD(XMAS.end):'12/27')+' 23:59';
+/* 2026-12-22 對外截止日維持 12/27；後台多開一天緩衝到 12/28 23:59。12/27 23:59 前畫面一律顯示 12/27，之後才顯示「加開最後一天」 */
+const XMAS_PUB_END=Date.parse('2026-12-27T23:59:59+08:00');
+const xmasShowEnd=()=>{const e=XMAS.end||XMAS_PUB_END;return (e>XMAS_PUB_END&&Date.now()<XMAS_PUB_END)?XMAS_PUB_END:e};
+const xmasExtra=()=>{try{return !!XMAS.end&&XMAS.end>XMAS_PUB_END&&Date.now()>=XMAS_PUB_END}catch(e){return false}};
+const xmasEndTxt=()=>xmasMD(xmasShowEnd())+' 23:59';
 const xmasOn=()=>{try{return !window.BZ_APP&&!GROW_TEST&&(XMAS.on||XMAS.test)&&(XMAS.test||!XMAS.end||Date.now()<XMAS.end)}catch(e){return false}};
 const xmasLife=()=>{try{return !!unlocked&&!((rawStore.get('unlockMeta',{})||{}).exp)}catch(e){return false}};
-const xmasDays=()=>Math.max(1,Math.ceil(((XMAS.end||Date.now())-Date.now())/864e5));
+const xmasDays=()=>Math.max(1,Math.ceil((xmasShowEnd()-Date.now())/864e5));
 /* 2026-12-17 付費用戶的聖誕首頁裝飾：只有花環和祝賀，不顯示任何價格或活動資訊 */
 function xmasFest(){try{if(!xmasOn()||!unlocked)return '';return `<div class="xm-fest" aria-hidden="true">${xmasGar()}<p>Merry Christmas・聖誕快樂</p></div>`}catch(e){return ''}}
 function xmasBanner(){if(!xmasOn()||unlocked)return '';return `<div class="xmas-banner-wrap">${xmasGar()}<button class="xmas-banner" data-xmasopen><span class="xb-main"><span class="xb-tag">聖誕限定</span><b class="xb-big">買一送一</b><small>NT$${XMAS.price}・自己開通終身<br>＋送朋友一組終身禮物碼</small><span class="xb-cta">立刻看看</span></span><span class="xb-pic"><img src="xmas_c.webp" alt="" width="217" height="300" loading="lazy"></span></button></div>`}
@@ -1942,7 +1946,7 @@ function xmasModal(){if(!xmasOn())return;gcEvent('xmas-open','聖誕買一送一
 function xmasAnn(n){try{if(!xmasOn()||unlocked||XMAS.ann||payWaitOn())return;/* 2026-12-21 減少打擾：聖誕公告每台裝置每天只跳一次（原本每次開站都跳）；正在閱讀、遊戲、測驗時不跳。首頁橫幅照常顯示 */if(rawStore.get('xmAnnDay','')===dkey()||['read','games','quiz'].includes(state.view))return;if(!modal.hidden||document.querySelector('.tq-ov')){if((n||0)<20)setTimeout(()=>xmasAnn((n||0)+1),1500);return}
   XMAS.ann=1;rawStore.set('xmAnnDay',dkey());gcEvent('xmas-ann','聖誕公告：顯示');const y=genderize('妳');
   xmasSnow();openModal(`<div class="xmas-box">${xmasGar()}<div class="xm-hero"><img src="xmas_a.webp" alt="" width="246" height="260"></div><span class="xb-tag big">聖誕限定公告</span><h2 class="xm-h"><span>買一送一</span>聖誕節，霸總送${y}一份大禮</h2>
-   <p style="margin:0"><b>超級優惠只到 ${XMAS.end?xmasMD(XMAS.end):'12/27'}</b>，NT$${XMAS.price} 一次付清：</p>
+   <p style="margin:0"><b>${xmasExtra()?'加開最後一天，今晚 23:59 截止':'超級優惠只到 '+xmasMD(xmasShowEnd())}</b>，NT$${XMAS.price} 一次付清：</p>
    <ul class="paylist"><li><b>${y}自己</b>：開通<b class="xm-red">終身全功能</b>，全部 ${TOTAL_N()} 篇故事、語音朗讀、遊戲間全部遊戲，之後新增的也都包含，不用續約</li><li><b>再送一位朋友</b>：附一組<b>終身禮物碼</b>，傳給閨蜜、同學、一起考試的戰友，對方輸入就能開通</li><li>付款後禮物碼立刻顯示，按一下就能分享給朋友</li></ul>
    <p class="pricenote" style="margin:0">一年才一次的聖誕檔期，<b>${xmasEndTxt()} 結束</b>後就沒有買一送一了。</p>
    <div class="acts"><button class="btn xm-btn" data-xmasopen>看聖誕買一送一</button><button class="linkbtn" data-close style="align-self:center">晚點再說</button></div></div>`)}catch(e){}}
@@ -4023,7 +4027,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-subplans],
 {
   /* 12/1 00:00（台灣時間）起購買按鈕自動改成「看方案」：不用重新整理，開著的頁面也會切換 */
   const _lifeBuyBtn=buyBtn;
-  buyBtn=function(bare){if(!subsOn())return _lifeBuyBtn(bare);/* 2026-12-16 聖誕期間：所有付費牆按鈕都顯示買一送一，不顯示一年方案價格 */try{if(xmasOn()&&!unlocked)return `<button class="btn xm-btn" data-xmasopen>聖誕買一送一・終身版 NT$${XMAS.price}</button>`+(bare?'':`<p class="pricenote">自己開通終身全功能，再送朋友一組終身禮物碼・只到 ${XMAS.end?xmasMD(XMAS.end):'12/27'}</p><button class="linkbtn pl-link" data-plans>免費版和全功能差在哪 ›</button><button class="linkbtn payrep-link" data-payreport>付款遇到問題？回報給我們</button>`)}catch(e){}try{if(loyalOn())return `<button class="btn loyal-btn" data-loyalopen>限時優惠・終身版 NT$${loyalPrice()}</button>`+(bare?'':`<p class="pricenote">一次付清、不用續約，倒數結束就收回</p>`)}catch(e){}return `<button class="btn" data-subplans>開通全功能・平均每月 ${subPerMonth()} 元</button>`+(bare?'':`<p class="pricenote">一年方案 NT$${SUB.year.price}${SUB.year.orig>SUB.year.price?`（原價 ${SUB.year.orig}）`:''}${yrPromo()?'・限時特價只到 12/5':''}・一次付清不自動扣款<br>霸總小說無限讀到飽＋背單字遊戲暢玩</p>`)+`<button class="linkbtn pl-link" data-plans>免費版和全功能差在哪 ›</button><button class="linkbtn payrep-link" data-payreport>付款遇到問題？回報給我們</button>`};
+  buyBtn=function(bare){if(!subsOn())return _lifeBuyBtn(bare);/* 2026-12-16 聖誕期間：所有付費牆按鈕都顯示買一送一，不顯示一年方案價格 */try{if(xmasOn()&&!unlocked)return `<button class="btn xm-btn" data-xmasopen>聖誕買一送一・終身版 NT$${XMAS.price}</button>`+(bare?'':`<p class="pricenote">自己開通終身全功能，再送朋友一組終身禮物碼・${xmasExtra()?'加開最後一天，今晚截止':'只到 '+xmasMD(xmasShowEnd())}</p><button class="linkbtn pl-link" data-plans>免費版和全功能差在哪 ›</button><button class="linkbtn payrep-link" data-payreport>付款遇到問題？回報給我們</button>`)}catch(e){}try{if(loyalOn())return `<button class="btn loyal-btn" data-loyalopen>限時優惠・終身版 NT$${loyalPrice()}</button>`+(bare?'':`<p class="pricenote">一次付清、不用續約，倒數結束就收回</p>`)}catch(e){}return `<button class="btn" data-subplans>開通全功能・平均每月 ${subPerMonth()} 元</button>`+(bare?'':`<p class="pricenote">一年方案 NT$${SUB.year.price}${SUB.year.orig>SUB.year.price?`（原價 ${SUB.year.orig}）`:''}${yrPromo()?'・限時特價只到 12/5':''}・一次付清不自動扣款<br>霸總小說無限讀到飽＋背單字遊戲暢玩</p>`)+`<button class="linkbtn pl-link" data-plans>免費版和全功能差在哪 ›</button><button class="linkbtn payrep-link" data-payreport>付款遇到問題？回報給我們</button>`};
   setTimeout(subRenewNudge,2500);
 }
 {const st=document.createElement('style');st.textContent=`
@@ -4054,7 +4058,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261221d',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261222a',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
