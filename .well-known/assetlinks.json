@@ -9,5 +9,16 @@
         "AC:CF:2F:78:39:7D:0C:D5:44:51:41:9D:EC:FC:34:F6:81:B5:7B:C7:55:ED:85:E6:8C:20:4C:55:7F:09:4A:9F"
       ]
     }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.bazonglearn.twa",
+      "sha256_cert_fingerprints": [
+        "1E:0A:BE:42:E3:F9:66:0C:2E:4A:F4:75:DF:8C:F0:CA:60:0F:43:1F:AC:E3:36:00:8B:CB:DE:E4:96:49:32:46",
+        "FE:91:5F:33:A4:13:FE:37:98:BA:BD:F6:05:A9:CE:C7:36:51:8E:4A:1A:B2:2D:8A:AD:C6:3D:C7:64:E2:FD:72"
+      ]
+    }
   }
 ]
