@@ -3956,15 +3956,18 @@ function gpHomeCard(){if(!gpCan()||rawStore.get('paidSeen',0)||(!sbUser&&hasSbHi
   return `<section class="paywall home-pay" style="border:2px solid var(--wine)"><span class="kicker" data-appok="1">${ICON.lock} 完整版</span><h3>解鎖全部霸總故事</h3><p class="muted" data-appok="1" style="margin:0">全部類型無限暢讀，共 ${TOTAL_N()} 篇，還有語音朗讀全文和遊戲間全部遊戲。</p><div class="acts"><button class="btn" data-gpopen>解鎖完整版</button></div></section>`}
 if(IS_APP){
   openPaywall=openPlans=openTtsPromo=openBuyInfo=openUnlock=function(){gpOpen()};
-  buyBtn=function(){return gpCan()?'<button class="btn" data-gpopen>解鎖完整版</button>':sbUser?'':'<button class="btn" data-sblogin>已開通？登入帳號</button>'};
+  /* 按鈕位置先留好，結帳服務連上後自動補上，不用重新進頁面 */
+  const slot=()=>gpCan()?'<button class="btn" data-gpopen>解鎖完整版</button>':sbUser?gpDiagHtml():hasSbHint()&&!window.__acctDone?'':'<button class="btn" data-sblogin>已開通？登入帳號</button>';
+  buyBtn=function(){return `<span data-gpslot style="display:contents">${slot()}</span>`};
+  GPB.refresh=()=>{document.querySelectorAll('[data-gpslot]').forEach(e=>{const h=slot();if(e.__h!==h){e.__h=h;e.innerHTML=h}})};
+  setInterval(GPB.refresh,1000);
   const st=document.createElement('style');st.textContent=`.gpb-list{margin:0;padding-left:20px;line-height:1.8;text-align:left}.gpb-price{margin:4px 0;font-size:16px;text-align:center}.gpb-price b{font-size:26px;color:var(--wine)}.gpb-price small{display:block;color:var(--muted);font-size:13px}`;document.head.appendChild(st);
   document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-gppend],[data-gpopen],[data-gpbuy],[data-gprestore]');if(!t)return;
     if(t.hasAttribute('data-gppend')){rawStore.set('gpPend',Date.now());return}
     e.preventDefault();e.stopPropagation();
     if(t.hasAttribute('data-gpopen'))gpOpen();else if(t.hasAttribute('data-gpbuy'))gpBuy(t);else gpRestore(false)},true);
-  (async()=>{try{if(!await gpInit())return;
-    for(let i=0;i<60&&hasSbHint()&&!window.__acctDone;i++)await gpWait(300);
-    if(unlocked)return;await gpInfo();
+  (async()=>{try{const ini=gpInit();for(let i=0;i<60&&hasSbHint()&&!window.__acctDone;i++)await gpWait(300);
+    if(unlocked)return;if(sbUser||hasSbHint()||'getDigitalGoodsService' in window)await gpInfo();if(!await ini)return;
     if(sbUser&&await gpRestore(true))return;
     if(!unlocked&&state.view==='home'&&gpCan())render();
     const p=+rawStore.get('gpPend',0);if(p&&sbUser){rawStore.set('gpPend',0);if(Date.now()-p<20*60e3&&!unlocked&&gpCan()&&modal.hidden)gpOpen()}}catch(e){}})();
@@ -4192,7 +4195,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261227b',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261227c',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
