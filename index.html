@@ -3556,7 +3556,7 @@ async function srcSync(){if(GROW_TEST)return;try{await sbInit();if(!sbUser)retur
 /* ---------- 首頁與遊戲間入口 ---------- */
 /* 2026-12-12 首頁「購買完整版」入口（取代邀請好友按鈕；不寫價格，點進去才看方案介紹）。
    限時優惠倒數中上方已有橫幅，不重複顯示；付費用戶與 App 版不顯示。邀請好友只在有訂製機會可領時才出現。 */
-function homeBuyCard(){try{if(unlocked||window.BZ_APP)return '';const on=loyalOn();
+function homeBuyCard(){try{if(window.BZ_APP)return gpHomeCard();if(unlocked)return '';const on=loyalOn();
   return `<section class="paywall home-pay home-buy" style="border:2px solid var(--wine)"><span class="kicker">${ICON.lock} 完整版</span><h3>解鎖全部霸總故事</h3><p class="muted" style="margin:0">全部類型無限暢讀，共 ${TOTAL_N()} 篇，還有語音朗讀全文和遊戲間全部遊戲。</p><div class="acts">${on?`<button class="btn" data-loyalopen>${loyalPrice()}終身版買斷</button>`:`<button class="btn" data-subplans>解鎖完整版</button>`}${haveBtn('linkbtn','align-self:center')}</div></section>`}catch(e){return ''}}
 function growHome(){const v=invGet();const c=cgToClaim(),l=cgLeft();
   return `<section class="grow" aria-label="邀請與考試倒數">${invRefBar()}${exCard()}
@@ -3877,6 +3877,92 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-delopen],[
   if(t.hasAttribute('data-reloadapp')){location.replace(location.pathname);return}});
 /* 刪除帳號網頁（/delete-account.html）的「前往刪除」會帶 ?del=1 */
 const DEL_Q=/[?&]del=1/.test(location.search);
+/* GPB_MOD_START 2026-12-27 App 內購（Google Play 結帳）
+   只有 1.1.0 以上的 Android App 拿得到結帳服務；舊版 App 與網站都不會顯示。價格一律由 Google 回傳。
+   沒登入、買過（paidSeen）、已開通的人都不顯示價格。 */
+const GPB={svc:null,item:null,info:null,busy:false,SKU:'life_full',PM:'https://play.google.com/billing'};
+const gpReady=()=>!!(IS_APP&&GPB.item&&GPB.info&&GPB.info.on);
+const gpCan=()=>gpReady()&&!unlocked&&!GPB.info.life;
+const gpWait=ms=>new Promise(r=>setTimeout(r,ms));
+function gpMoney(p){const v=Number(p.value);if(p.currency==='TWD')return (v%1?v:Math.round(v))+' 元';try{return new Intl.NumberFormat(undefined,{style:'currency',currency:p.currency}).format(v)}catch(e){return p.currency+' '+p.value}}
+function gpPriceHtml(){const p=GPB.item.price,i=GPB.info,end=i.promo_end?Date.parse(i.promo_end):0;
+  if(p.currency==='TWD'&&end>Date.now()&&Number(p.value)<i.regular){const d=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Taipei',month:'numeric',day:'numeric'}).format(new Date(end+60000));
+    return `上架價 <b>${gpMoney(p)}</b>，${d} 起 ${i.regular} 元`}
+  return `<b>${gpMoney(p)}</b>`}
+async function gpInfo(){try{await sbInit();const {data}=await sb.rpc('app_buy_info');if(data)GPB.info=data}catch(e){}return GPB.info}
+async function gpInit(){if(!IS_APP||!('getDigitalGoodsService' in window)||!window.PaymentRequest)return false;
+  try{GPB.svc=await window.getDigitalGoodsService(GPB.PM);const d=await GPB.svc.getDetails([GPB.SKU]);GPB.item=(d||[]).find(x=>x.itemId===GPB.SKU)||null}catch(e){GPB.item=null}
+  return !!GPB.item}
+/* 把 Google 的購買憑證交給伺服器確認，成功就開通 */
+async function gpVerify(token){let r=null;
+  for(let i=0;i<3;i++){try{const {data:{session}}=await sb.auth.getSession();if(!session)return {ok:false,err:'login'};
+      r=await fetch(SB_URL+'/functions/v1/play-verify',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+session.access_token},body:JSON.stringify({token})}).then(x=>x.json())}catch(e){r=null}
+    if(r&&(r.ok||!/^(google|db|server|not_configured)$/.test(r.err||'')))break;await gpWait(1500)}
+  return r||{ok:false,err:'net'}}
+async function gpUnlock(){let k=null;for(let i=0;i<3&&!(k&&(k.ok||k.err==='devices'));i++){try{({data:k}=await sb.rpc('get_key',{p_device:devId()}))}catch(e){}if(!(k&&k.ok))await gpWait(800)}
+  if(k&&k.err==='devices'){devLimitModal();return false}
+  if(!k||!k.ok)return false;
+  if(k.game&&!gamePass){gamePass=true;rawStore.set('gpass',1)}
+  if(k.key&&!unlocked)await applyKeyResp(k);
+  rawStore.set('paidSeen',1);rawStore.set('needLogin',0);if(GPB.info)GPB.info.life=true;setTimeout(gmPull,300);return unlocked}
+const GP_ERR={pending:'付款還在處理中。Google 確認收款後，重新打開 App 就會自動開通。',refunded:'這筆購買已經退款，無法恢復。',canceled:'這筆購買已經取消。',login:'登入已過期，請重新登入後再試。'};
+function gpMsgModal(r){const other=r.err==='other_account';
+  openModal(`<span class="kicker" data-appok="1">Google Play</span><h2>${other?'這筆購買屬於另一個帳號':r.err==='pending'?'等待付款完成':'還沒完成開通'}</h2>
+   <p data-appok="1">${other?`完整版已經開通在帳號 <b>${esc(r.hint||'')}</b>，請先登出，再改用那個帳號登入。`:GP_ERR[r.err]||'如果 Google 已經扣款，請不用重複付款。稍後按「恢復購買」，或重新打開 App，就會自動開通。'}</p>
+   <div class="acts">${other||r.err==='pending'?'':'<button class="btn" data-gprestore>恢復購買</button>'}<button class="btn ghost" data-close>知道了</button></div>
+   <p class="pricenote" data-appok="1" style="margin:0">需要協助請寄信到 ${REPORT_EMAIL}</p>`)}
+/* quiet：開啟 App 時自動檢查，找不到或失敗都不打擾 */
+async function gpRestore(quiet){if(GPB.busy||!GPB.svc||!sbUser||unlocked)return false;GPB.busy=true;
+  try{let L=null;try{L=await GPB.svc.listPurchases()}catch(e){}
+    const p=(L||[]).find(x=>x.itemId===GPB.SKU);
+    if(!p){if(!quiet)toast(L?'這個 Google Play 帳號沒有購買紀錄':'無法連線 Google Play，請稍後再試');return false}
+    const r=await gpVerify(p.purchaseToken);
+    if(r.ok){if(await gpUnlock()){gcEvent('play-restore','Google Play 恢復購買');unlockedModal();return true}if(modal.hidden&&!quiet)gpMsgModal({err:''});return false}
+    if(!quiet)gpMsgModal(r);return false}
+  finally{GPB.busy=false}}
+async function gpBuy(btn){if(GPB.busy||!gpCan()||!sbUser)return;GPB.busy=true;const t=btn.textContent;btn.disabled=true;btn.textContent='開啟 Google Play…';let retry=false;
+  try{const q=new PaymentRequest([{supportedMethods:GPB.PM,data:{sku:GPB.SKU}}],{total:{label:'完整版',amount:{currency:GPB.item.price.currency,value:GPB.item.price.value}}});
+    gcEvent('play-start','前往 Google Play 結帳');
+    const res=await q.show();const tok=res.details&&(res.details.purchaseToken||res.details.token);
+    btn.textContent='正在開通…';const r=tok?await gpVerify(tok):{ok:false,err:'net'};
+    try{await res.complete('success')}catch(e){}
+    if(r.ok&&await gpUnlock()){gcEvent(r.test?'play-paid-test':'play-paid','Google Play 付款成功');unlockedModal()}
+    else if(r.ok){if(!document.querySelector('[data-devkick]'))gpMsgModal({err:''})}else gpMsgModal(r)
+  }catch(e){if(e&&e.name==='AbortError')toast('沒有完成付款');else toast('無法開啟 Google Play 結帳，請稍後再試');retry=true}
+  finally{GPB.busy=false;btn.disabled=false;btn.textContent=t}
+  if(retry)gpRestore(true)}
+function gpOldModal(extra){openModal(`<span class="kicker">${ICON.lock} 完整版內容</span><h2>這是完整版篇章</h2>
+   <p>已開通完整版的帳號，登入後就能閱讀全部故事，也能使用語音朗讀和遊戲間。</p>${extra||''}
+   <div class="acts">${sbUser?'':`<button class="btn" data-sblogin${extra?' data-gppend':''}>用 Google 帳號登入</button>`}<button class="${sbUser?'btn':'btn ghost'}" data-close>先讀免費故事</button></div>`)}
+async function gpOpen(){
+  if(!gpReady()||unlocked){gpOldModal();return}
+  if(!sbUser){gpOldModal(hasSbHint()||rawStore.get('paidSeen',0)?'':'<p data-appok="1">還沒開通？登入後就可以在 App 裡解鎖完整版。</p>');return}
+  if(!window.__acctDone){toast('正在確認帳號，請稍候');for(let i=0;i<30&&!window.__acctDone;i++)await gpWait(300);if(unlocked)return}
+  await gpInfo();if(!gpCan()){if(!unlocked)gpOldModal();return}
+  openModal(`<span class="kicker" data-appok="1">${ICON.lock} 完整版</span><h2>解鎖全部霸總故事</h2>
+   <ul class="gpb-list">${featList().map(f=>`<li data-appok="1">${f}</li>`).join('')}</ul>
+   <p class="gpb-price" data-appok="1">${gpPriceHtml()}<small>一次付費，永久使用</small></p>
+   <div class="acts"><button class="btn" data-gpbuy>解鎖完整版</button><button class="btn ghost" data-close>先讀免費故事</button><button class="linkbtn" data-gprestore style="align-self:center">恢復購買</button></div>
+   <p class="pricenote" data-appok="1" style="margin:0">由 Google Play 收款，會開通到帳號 ${esc(sbUser.email||'')}</p>`);gcEvent('play-view','App 完整版畫面')}
+appLockedModal=gpOpen;
+function gpHomeCard(){if(!gpCan()||rawStore.get('paidSeen',0)||(!sbUser&&hasSbHint()))return '';
+  return `<section class="paywall home-pay" style="border:2px solid var(--wine)"><span class="kicker" data-appok="1">${ICON.lock} 完整版</span><h3>解鎖全部霸總故事</h3><p class="muted" data-appok="1" style="margin:0">全部類型無限暢讀，共 ${TOTAL_N()} 篇，還有語音朗讀全文和遊戲間全部遊戲。</p><div class="acts"><button class="btn" data-gpopen>解鎖完整版</button></div></section>`}
+if(IS_APP){
+  openPaywall=openPlans=openTtsPromo=openBuyInfo=openUnlock=function(){gpOpen()};
+  buyBtn=function(){return gpCan()?'<button class="btn" data-gpopen>解鎖完整版</button>':sbUser?'':'<button class="btn" data-sblogin>已開通？登入帳號</button>'};
+  const st=document.createElement('style');st.textContent=`.gpb-list{margin:0;padding-left:20px;line-height:1.8;text-align:left}.gpb-price{margin:4px 0;font-size:16px;text-align:center}.gpb-price b{font-size:26px;color:var(--wine)}.gpb-price small{display:block;color:var(--muted);font-size:13px}`;document.head.appendChild(st);
+  document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-gppend],[data-gpopen],[data-gpbuy],[data-gprestore]');if(!t)return;
+    if(t.hasAttribute('data-gppend')){rawStore.set('gpPend',Date.now());return}
+    e.preventDefault();e.stopPropagation();
+    if(t.hasAttribute('data-gpopen'))gpOpen();else if(t.hasAttribute('data-gpbuy'))gpBuy(t);else gpRestore(false)},true);
+  (async()=>{try{if(!await gpInit())return;
+    for(let i=0;i<60&&hasSbHint()&&!window.__acctDone;i++)await gpWait(300);
+    if(unlocked)return;await gpInfo();
+    if(sbUser&&await gpRestore(true))return;
+    if(!unlocked&&state.view==='home'&&gpCan())render();
+    const p=+rawStore.get('gpPend',0);if(p&&sbUser){rawStore.set('gpPend',0);if(Date.now()-p<20*60e3&&!unlocked&&gpCan()&&modal.hidden)gpOpen()}}catch(e){}})();
+}
+/* GPB_MOD_END */
 /* APP_MOD_END */
 /* OFF_MOD_START */
 /* ---------- 付費版一定要登入（2026-11-17）：沒登入時，裝置上的解鎖不再算數 ----------
@@ -3941,7 +4027,7 @@ function devProfile(){let first=dkey(),reads=0;
 /* ---------- 進度雲端同步（2026-11-18）：登入後把閱讀進度、生字本、遊戲紀錄存到帳號 ----------
    iPhone 的主畫面圖示、Safari、Chrome、Android App 各自存資料；登入同一個帳號就會自動合併、同步。
    付費權限、推播、裝置碼、來源追蹤等不同步（這些跟裝置綁定，或由伺服器另外管理）。 */
-const PG_DENY=/^(lifeShown|lpAnn|gpAnn|unlock|unlock2|unlockMeta|paidMeta|payTry|gpass|legacyKey|pendingCode|pendingPay|paytest|devid|devLimit|needLogin|needLoginDay|paidSeen|push|pushEp|pushIdx|exam|offT|offAt|appInst|appDay|src1|srcL|srcSent|srcQ|fbReg|inv|cbGift|ref|refDone|movedTo|mvDone|mvSeen|a2hsNew|a2hsHide|prompted|lifeAnn|lifeAnnDay|lastOrder|subui|subNudgeDay|vid|hitDay|who_.*|__.*)$/;
+const PG_DENY=/^(lifeShown|lpAnn|gpAnn|unlock|unlock2|unlockMeta|paidMeta|payTry|gpass|legacyKey|pendingCode|pendingPay|paytest|devid|devLimit|needLogin|needLoginDay|paidSeen|gpPend|push|pushEp|pushIdx|exam|offT|offAt|appInst|appDay|src1|srcL|srcSent|srcQ|fbReg|inv|cbGift|ref|refDone|movedTo|mvDone|mvSeen|a2hsNew|a2hsHide|prompted|lifeAnn|lifeAnnDay|lastOrder|subui|subNudgeDay|vid|hitDay|who_.*|__.*)$/;
 /* 這些資料兩邊合併（聯集／取最大），不會因為另一台比較新就蓋掉 */
 const PG_UNION=/(^|\.)(read|days|quiz|coll|seenCounts|gnDays|gmXP|cramGrad|gmBest\..*)$/;
 const pgOK=k=>!PG_DENY.test(k);
@@ -4099,7 +4185,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261226c',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261227a',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
