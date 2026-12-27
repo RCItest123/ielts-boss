@@ -3911,8 +3911,8 @@ const gpCan=()=>gpReady()&&!unlocked&&!GPB.info.life;
 const gpWait=ms=>new Promise(r=>setTimeout(r,ms));
 function gpMoney(p){const v=Number(p.value);if(p.currency==='TWD')return (v%1?v:Math.round(v))+' 元';try{return new Intl.NumberFormat(undefined,{style:'currency',currency:p.currency}).format(v)}catch(e){return p.currency+' '+p.value}}
 function gpPriceHtml(){const p=GPB.item.price,i=GPB.info,end=i.promo_end?Date.parse(i.promo_end):0;
-  if(p.currency==='TWD'&&end>Date.now()&&Number(p.value)<i.regular){const d=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Taipei',month:'numeric',day:'numeric'}).format(new Date(end+60000));
-    return `上架價 <b>${gpMoney(p)}</b>，${d} 起 ${i.regular} 元`}
+  if(p.currency==='TWD'&&end>Date.now()&&Number(p.value)<i.regular){const md=t=>new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Taipei',month:'numeric',day:'numeric'}).format(new Date(t));
+    return `<span class="gpb-promo">上架Google商店限時特價，只到 ${md(end-60000)}</span><b>${gpMoney(p)}</b><small data-appok="1">${md(end+60000)} 起 ${i.regular} 元</small>`}
   return `<b>${gpMoney(p)}</b>`}
 async function gpInfo(){try{await sbInit();const {data}=await sb.rpc('app_buy_info');if(data)GPB.info=data}catch(e){}return GPB.info}
 /* 剛開 App 時結帳服務可能還沒連上，失敗會重試；GPB.diag 只給測試帳號看 */
@@ -3986,7 +3986,7 @@ if(IS_APP){
   buyBtn=function(){return `<span data-gpslot style="display:contents">${slot()}</span>`};
   GPB.refresh=()=>{document.querySelectorAll('[data-gpslot]').forEach(e=>{const h=slot();if(e.__h!==h){e.__h=h;e.innerHTML=h}})};
   setInterval(GPB.refresh,1000);
-  const st=document.createElement('style');st.textContent=`.gpb-list{margin:0;padding-left:20px;line-height:1.8;text-align:left}.gpb-price{margin:4px 0;font-size:16px;text-align:center}.gpb-price b{font-size:26px;color:var(--wine)}.gpb-price small{display:block;color:var(--muted);font-size:13px}`;document.head.appendChild(st);
+  const st=document.createElement('style');st.textContent=`.gpb-list{margin:0;padding-left:20px;line-height:1.8;text-align:left}.gpb-price{margin:4px 0;font-size:16px;text-align:center}.gpb-price b{font-size:26px;color:var(--wine)}.gpb-promo{display:block;margin:0 0 4px;color:var(--mark-ink);font-size:15px;font-weight:700;line-height:1.5}.gpb-price small{display:block;color:var(--muted);font-size:13px}`;document.head.appendChild(st);
   document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-gppend],[data-gpopen],[data-gpbuy],[data-gprestore]');if(!t)return;
     if(t.hasAttribute('data-gppend')){rawStore.set('gpPend',Date.now());return}
     e.preventDefault();e.stopPropagation();
@@ -4220,7 +4220,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261227d',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261227e',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
