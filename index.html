@@ -1191,6 +1191,16 @@ const lockTag=()=>unlocked?'':`<span class="pklock">${ICON.lock}</span>`;
 const EXAMS=[['basic','基礎<small>零基礎</small>'],['toeic','多益<small>7000字</small>'],['ielts','雅思<small>7000字</small>'],['gre','GRE<small>中高難度</small>']];
 let pk={first:false,st:'boss',ex:'toeic'};
 function comboOf(t){for(const st in COMBO)for(const ex in COMBO[st])if(COMBO[st][ex]===t)return{st,ex};return{st:'boss',ex:'toeic'}}
+/* 2026-12-27 你的程度：第一次進站選類型前、付費後還沒問過時各問一次（答案存 lvl，會跟著帳號同步）；看廣告直接進站的人不問，不擋閱讀 */
+const LVL=[['basic','很久沒碰英文，想從頭來','國中小基本 1200 字'],['toeic','準備多益，或上班要用','多益常考單字'],['ielts','準備雅思，想挑戰難一點','雅思單字'],['gre','準備 GRE','中高難度單字']];
+function openLevelAsk(first){gcEvent('lvl-ask','你的程度：顯示');
+  openModal(`<span class="kicker">${first?'歡迎':'幫你挑故事'}</span><h2>${genderize('妳')}的英文程度大概在哪？</h2><p style="margin:0">選最接近的就好，之後隨時能改。</p>
+   <div class="lvl-list" data-lvlfirst="${first?1:0}">${LVL.map(([k,a,b])=>`<button type="button" class="lvl-b" data-lvl="${k}"><b>${a}</b><small>${b}</small></button>`).join('')}</div>
+   <button type="button" class="linkbtn" data-lvl="skip" style="align-self:center">不確定，先看看</button>`)}
+const lvlAsked=()=>!!rawStore.get('lvl','');
+(function(){try{const st=document.createElement('style');st.textContent='.lvl-list{display:flex;flex-direction:column;gap:9px;width:100%}.lvl-b{display:block;width:100%;min-height:58px;padding:11px 16px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}.lvl-b b{display:block;font-size:16px;line-height:1.4}.lvl-b small{display:block;margin-top:2px;font-size:13px;color:var(--muted)}.lvl-b:hover,.lvl-b:focus-visible{border-color:var(--wine)}';document.head.appendChild(st);
+  document.addEventListener('click',e=>{const t=e.target&&e.target.closest&&e.target.closest('[data-lvl]');if(!t)return;e.preventDefault();e.stopPropagation();const k=t.dataset.lvl,bx=modalBox.querySelector('[data-lvlfirst]'),first=!!bx&&bx.dataset.lvlfirst==='1';
+    rawStore.set('lvl',k);gcEvent('lvl-'+k,'你的程度：'+k);openTypePicker(first);if(k!=='skip'&&COMBO[pk.st][k]){pk.ex=k;renderPicker()}},true)}catch(e){}})();
 function openTypePicker(first){const c=comboOf(track);pk={first,st:c.st,ex:c.ex};renderPicker()}
 function renderPicker(){
   const t=COMBO[pk.st][pk.ex];const T=t&&TRACKS[t];
@@ -1805,9 +1815,11 @@ function heardAsk(no){if(!no||rawStore.get('heardNo','')===no)return;const t0=Da
   const w=setInterval(()=>{if(Date.now()-t0>600000){clearInterval(w);return}if(!modal.hidden)return;clearInterval(w);rawStore.set('heardNo',no);gcEvent('heard-ask','來源問卷');
     openModal(`<span class="kicker">最後一個小問題</span><h2>你是從哪裡知道「霸總教你背單字」的？</h2><p>點一下就好，幫助我們把故事帶給更多人。</p>
      <div class="pfr-list" data-heardno="${esc(no)}">${HEARD.map(([k,l])=>`<button class="btn ghost" data-heard="${k}">${l}</button>`).join('')}</div>
-     <button class="linkbtn" data-close style="align-self:center">略過</button>`)},1500)}
+     <button class="linkbtn" data-close data-heardskip style="align-self:center">略過</button>`)},1500)}
+document.addEventListener('click',e=>{if(e.target&&e.target.closest&&e.target.closest('[data-heardskip]'))lvlAfterHeard()},true);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-heard]');if(!b)return;const box=b.closest('[data-heardno]'),k=b.dataset.heard,no=box?box.dataset.heardno:'';
-  gcEvent('heard-'+k,'從哪裡知道：'+k);try{sb.rpc('pay_heard_add',{p_trade_no:no,p_answer:k}).then(()=>{},()=>{})}catch(_){}closeModal();toast('謝謝你的回覆！')});
+  gcEvent('heard-'+k,'從哪裡知道：'+k);try{sb.rpc('pay_heard_add',{p_trade_no:no,p_answer:k}).then(()=>{},()=>{})}catch(_){}closeModal();toast('謝謝你的回覆！');lvlAfterHeard()});
+function lvlAfterHeard(){setTimeout(()=>{try{if(unlocked&&!lvlAsked()&&modal.hidden&&!['read','games','quiz'].includes(state.view))openLevelAsk(false)}catch(e){}},700)}
 /* ---------- 限時專屬優惠（LOYAL_MOD）：資格、倒數起點與價格全部由伺服器決定，伺服器開關沒開時這段完全不顯示 ----------
    老讀者專屬（kind=loyal，RPC loyal_peek）：累計來到第 3 天的免費用戶，終身版 399，個人倒數 24 小時。
    新朋友限定（kind=new，RPC newbie_peek）：第一次來的新訪客，一年方案 399，個人倒數 12 小時，過了就是原價。
@@ -1867,7 +1879,7 @@ async function loyalPeek(){try{if(unlocked||window.BZ_APP||GROW_TEST||!subsOn())
   let psrc='';try{const L=rawStore.get('srcL',null)||{},F=rawStore.get('src1',null)||{};psrc=String((L.src&&L.src!=='direct')?L.src:(F.src||'')).slice(0,40)}catch(e){}
   let d=await ask('newbie_peek');if(d)d.kind='new';else{d=await ask('loyal_peek');if(d)d.kind='loyal'}
   if(!d)d=await engPeek(v);
-  LOYAL.peeked=1;if(!d)return;LOYAL.st=d;if(rawStore.get('loyalSeen','')!==d.until)LOYAL.auto=1;try{if(state.view==='home'&&modal.hidden)render()}catch(e){}}catch(e){}}
+  LOYAL.peeked=1;if(!d)return;LOYAL.st=d;if(rawStore.get('loyalSeen','')!==d.until)LOYAL.auto=1;try{if((state.view==='home'||(state.view==='intro'&&window.scrollY<200))&&modal.hidden)render()}catch(e){}}catch(e){}}
 (function(){try{const st=document.createElement('style');st.textContent=`
 #loyalcd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:27;background:linear-gradient(135deg,#2A1B33,#5A2A4A);color:#fff;border:2px solid #F4D08A;border-radius:999px;box-shadow:0 10px 26px -8px rgba(0,0,0,.55);padding:10px 18px;font-size:14px;white-space:nowrap;max-width:calc(100vw - 20px);display:flex;gap:10px;align-items:center;animation:loyalPulse 1.6s ease-in-out infinite}
 #loyalcd[hidden]{display:none}#loyalcd b{color:#F4D08A;font-size:15px}#loyalcd i{font-style:normal;font-weight:900;font-size:16px;font-variant-numeric:tabular-nums;color:#fff;background:#B3202E;border-radius:8px;padding:2px 8px}
@@ -2037,22 +2049,33 @@ function lifePromoAnn(n){try{if(!lifePromoShow()||payWaitOn()||rawStore.get('lpA
 (function(){try{const st=document.createElement('style');st.textContent=`.lp-banner{display:flex;flex-direction:column;align-items:flex-start;gap:7px;width:100%;margin:0 0 14px;padding:18px;border:0;border-radius:20px;background:var(--wine);color:#fff;font:inherit;text-align:left;cursor:pointer;box-shadow:var(--shadow)}.lp-tag{font-size:14px;font-weight:800;background:#fff;color:var(--wine);border-radius:999px;padding:3px 12px}.lp-big{font-size:clamp(26px,7.6vw,34px);line-height:1.15;font-weight:900;color:#fff}.lp-big em{font-style:normal;color:#FFE7A3}.lp-banner small{font-size:14px;line-height:1.5;color:#fff}.lp-banner s{opacity:.85}.lp-cta{margin-top:3px;background:#FFE7A3;color:#4A1020;font-weight:900;font-size:16px;border-radius:999px;padding:9px 22px}`;document.head.appendChild(st);
   document.addEventListener('click',e=>{if(e.target&&e.target.closest&&e.target.closest('[data-lpbanner]'))gcEvent('lifepromo-click','上架特價橫幅：點擊')},true);
   let was=null;const re=()=>{const k=lifePromoShow()+':'+LP.price+':'+LP.promo;if(was!==null&&k!==was&&state.view==='home'&&modal.hidden){try{render()}catch(e){}}was=k};
-  setTimeout(()=>lifeLoad().then(()=>{if(state.view==='home'&&modal.hidden){try{render()}catch(e){}}re();setTimeout(()=>lifePromoAnn(0),4500)}),900);setInterval(re,5000)}catch(e){}})();
+  setTimeout(()=>lifeLoad().then(()=>{if((state.view==='home'||(state.view==='intro'&&window.scrollY<200))&&modal.hidden){try{render()}catch(e){}}re();setTimeout(()=>lifePromoAnn(0),4500)}),900);setInterval(re,5000)}catch(e){}})();
+/* 2026-12-27 特價倒數氣泡：跟橫幅同條件，12/29 開賣後才會出現；閱讀／遊戲／測驗與視窗開著時隱藏；按 × 當天不再出現 */
+function lpCdTick(){try{let el=document.getElementById('lpcd');const show=lifePromoShow(),idle=modal.hidden&&!document.querySelector('.tq-ov')&&!['read','games','quiz'].includes(state.view);
+  /* 開站時先跳其他視窗，橫幅沒畫到就補畫一次 */
+  if(idle&&state.view==='home'&&Date.now()-(lpCdTick.r||0)>10000&&((show&&!document.querySelector('.lp-banner'))||(xmasOn()&&!unlocked&&!document.querySelector('.xmas-banner')))){lpCdTick.r=Date.now();render()}
+  if(!show||!idle||rawStore.get('lpCdHide','')===dkey()){if(el)el.hidden=true;return}
+  if(!el){el=document.createElement('div');el.id='lpcd';el.innerHTML='<button type="button" class="lpc-go" data-lpcd><b></b><i></i></button><button type="button" class="lpc-x" data-lpcdhide aria-label="關閉">×</button>';document.body.appendChild(el);gcEvent('lpcd-show','特價倒數氣泡：顯示')}
+  const left=Math.max(0,LP.end-Date.now()),d=Math.floor(left/864e5),z=n=>String(n).padStart(2,'0');
+  el.querySelector('b').textContent='終身版 '+LP.promo;el.querySelector('i').textContent=(d>0?d+' 天 ':'')+z(Math.floor(left%864e5/3600e3))+':'+z(Math.floor(left%3600e3/60e3))+':'+z(Math.floor(left%60e3/1e3));el.classList.toggle('hot',left<864e5);el.hidden=false}catch(e){}}
+(function(){try{const st=document.createElement('style');st.textContent='#lpcd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:27;display:flex;align-items:center;gap:2px;max-width:calc(100vw - 16px);border-radius:999px;background:var(--wine);border:2px solid #FFE7A3;box-shadow:0 10px 26px -8px rgba(0,0,0,.55)}#lpcd[hidden]{display:none}#lpcd .lpc-go{display:flex;align-items:center;gap:10px;padding:9px 6px 9px 16px;background:none;border:0;color:#fff;font:inherit;white-space:nowrap;cursor:pointer}#lpcd b{color:#FFE7A3;font-size:15px}#lpcd i{font-style:normal;font-weight:900;font-size:15.5px;font-variant-numeric:tabular-nums;background:#fff;color:#7A1730;border-radius:8px;padding:2px 8px}#lpcd .lpc-x{background:none;border:0;color:#fff;opacity:.8;font-size:18px;line-height:1;padding:8px 12px 8px 4px;cursor:pointer}#lpcd.hot{background:#C8102E}';document.head.appendChild(st);
+  document.addEventListener('click',e=>{const t=e.target&&e.target.closest&&e.target.closest('[data-lpcd],[data-lpcdhide]');if(!t)return;e.preventDefault();e.stopPropagation();if(t.hasAttribute('data-lpcdhide')){rawStore.set('lpCdHide',dkey());const c=document.getElementById('lpcd');if(c)c.hidden=true;return}gcEvent('lpcd-click','特價倒數氣泡：點擊');openSubPlans()},true);
+  setInterval(lpCdTick,1000)}catch(e){}})();
 /* LIFE_PROMO_MOD_END */
 /* GPLAY_MOD 2026-12-26 Google Play 下載徽章與付費用戶公告：不含任何價格；App 版與 iPhone／iPad 不顯示（只有 Android 版） */
 const GP_IMG='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMzkgNzAuOSI+CiAgPHJlY3QgeD0iLS4xIiB3aWR0aD0iMjM5LjIiIGhlaWdodD0iNzAuOSIgcng9IjguOSIgcnk9IjguOSIvPgogIDxwYXRoIGQ9Ik0xMTQuNiAyMi43Yy0zLjcgMC02LjYgMi43LTYuNiA2LjZzMyA2LjUgNi42IDYuNSA2LjYtMi44IDYuNi02LjUtMy02LjYtNi42LTYuNlptMCAxMC41Yy0yIDAtMy44LTEuNi0zLjgtNHMxLjgtNCAzLjgtNCAzLjcgMS43IDMuNyA0LTEuNyA0LTMuNyA0Wk0xMDAgMjIuN2MtMy42IDAtNi42IDIuNy02LjYgNi42czMgNi41IDYuNiA2LjUgNi42LTIuOCA2LjYtNi41LTMtNi42LTYuNi02LjZabTAgMTAuNWMtMiAwLTMuNy0xLjYtMy43LTRzMS43LTQgMy43LTQgMy44IDEuNyAzLjggNC0xLjggNC0zLjggNFptLTE3LTguNXYyLjhoNi43QTUuOSA1LjkgMCAwIDEgODggMzFjLTEgMS0yLjUgMi01LjEgMmE3LjMgNy4zIDAgMCAxLTcuMy03LjRBNy40IDcuNCAwIDAgMSA4OCAyMC4ybDItMmE5LjggOS44IDAgMCAwLTctMi44Yy01LjcgMC0xMC40IDQuNi0xMC40IDEwLjJTNzcuMyAzNS44IDgzIDM1LjhjMyAwIDUuMy0xIDcuMS0yLjhhOS4zIDkuMyAwIDAgMCAyLjQtNi42bC0uMS0xLjdIODNabTcwLjEgMi4yYy0uNS0xLjUtMi4yLTQuMi01LjYtNC4ycy02LjIgMi42LTYuMiA2LjZjMCAzLjYgMi44IDYuNSA2LjUgNi41IDMgMCA0LjgtMS44IDUuNS0yLjlsLTIuMi0xLjVjLS44IDEuMS0xLjggMS45LTMuMyAxLjlzLTIuNS0uNy0zLjItMmw4LjgtMy43LS4zLS43Wm0tOSAyLjJjMC0yLjYgMi0zLjkgMy41LTMuOSAxLjEgMCAyLjEuNiAyLjQgMS40bC01LjggMi41Wm0tNy4xIDYuM2gyLjlWMTYuMUgxMzd2MTkuM1ptLTQuNy0xMS4zaC0uMWE0LjYgNC42IDAgMCAwLTMuNS0xLjRjLTMuMyAwLTYuMyAyLjktNi4zIDYuNnMzIDYuNSA2LjMgNi41YzEuNiAwIDIuOC0uNyAzLjUtMS41djFjMCAyLjUtMS4zIDMuOS0zLjUgMy45YTMuNiAzLjYgMCAwIDEtMy4zLTIuNGwtMi41IDFhNi4zIDYuMyAwIDAgMCA1LjkgNGMzLjQgMCA2LjItMiA2LjItNi45VjIzLjFoLTIuN3YxWm0tMy40IDkuMWMtMiAwLTMuNi0xLjYtMy42LTRzMS42LTQgMy42LTQgMy42IDEuOCAzLjYgNC0xLjYgNC0zLjYgNFptMzcuOC0xNy4xaC03djE5LjNoM3YtNy4zaDRjMy4yIDAgNi4zLTIuMyA2LjMtNnMtMy4xLTYtNi4zLTZabTAgOS4zaC00di02LjZoNGMyLjIgMCAzLjUgMS44IDMuNSAzLjNzLTEuMyAzLjMtMy40IDMuM1ptMTgtMi44Yy0yLjIgMC00LjMgMS01LjIgM2wyLjUgMWMuNi0xIDEuNi0xLjQgMi43LTEuNCAxLjUgMCAzIDEgMyAyLjV2LjJjLS41LS4zLTEuNi0uNy0zLS43LTIuNyAwLTUuNSAxLjUtNS41IDQuMyAwIDIuNiAyLjIgNC4zIDQuNyA0LjMgMiAwIDMtLjkgMy43LTJoLjF2MS42aDIuOFYyOGMwLTMuNS0yLjUtNS40LTUuOC01LjRabS0uNCAxMC42Yy0xIDAtMi4zLS40LTIuMy0xLjYgMC0xLjUgMS43LTIgMy0yYTUgNSAwIDAgMSAyLjcuNmMtLjIgMS44LTEuOCAzLTMuNCAzWk0yMDAuNyAyM2wtMy4zIDguNWgtLjFsLTMuNS04LjRoLTMuMWw1LjIgMTEuNy0zIDYuNWgzbDgtMTguM2gtMy4yWm0tMjYgMTIuNGgyLjhWMTYuMWgtMi45djE5LjNaIiBzdHlsZT0iZmlsbDojZmZmIi8+CiAgPHBhdGggZD0ibTM2LjYgMzQuNC0xOC45IDIwYTUgNSAwIDAgMCA3LjYgM2wyMS4yLTEyLjItMTAtMTAuOGguMVoiIHN0eWxlPSJmaWxsOiNlYTQzMzUiLz4KICA8cGF0aCBkPSJtNTUuNyAzMS05LjItNS4zLTEwLjMgOS4yIDEwLjMgMTAuMyA5LjItNS4yYzEuNS0xIDIuNi0yLjYgMi42LTQuNXMtMS0zLjYtMi42LTQuNVoiIHN0eWxlPSJmaWxsOiNmYmJjMDQiLz4KICA8cGF0aCBkPSJtMTcuNyAxNi40LS4xIDEuNFY1M2wuMSAxLjNMMzcuMiAzNSAxNy43IDE2LjRaIiBzdHlsZT0iZmlsbDojNDI4NWY0Ii8+CiAgPHBhdGggZD0ibTM2LjcgMzUuNCA5LjgtOS43LTIxLjItMTIuM2E1LjEgNS4xIDAgMCAwLTcuNiAzbDE5IDE5WiIgc3R5bGU9ImZpbGw6IzM0YTg1MyIvPgogIDxwYXRoIGQ9Ik03My4zIDU3LjRoMTJ2LjloLTEydi0xWk04NSA0OS4ydjFINzMuOHYtMWg1di0yLjdsMS4yLjFzMCAuMi0uMi4ydjIuNEg4NVptLTguNiAxLjZjLjcgMS44IDEuMiA0LjEgMS4zIDUuN2wtMSAuMWMwLTEuNS0uNS0zLjgtMS4xLTUuNmwuOC0uMlptNyAuMmMwIC4xLS4xLjItLjMuMmE0MCA0MCAwIDAgMS0xLjggNS44bC0uOC0uMmEzNSAzNSAwIDAgMCAxLjYtNmwxLjMuMlptNy44IDQuOS0xLjMtMS42LjctLjRjMSAxIDIgMi41IDIuNCAzLjVsLS43LjRhMTEgMTEgMCAwIDAtLjctMS4ybC00LjMgMS4zLS4yLjItLjQtMSAuOS0uMnYtOS42aDQuOHY2LjFoLTR2My4zbDIuNy0uOFptLjQtNy44aC0zLjF2MS44aDN2LTEuOFptLTMuMSA0LjVoM3YtMS45aC0zdjEuOVptMTAtNS40djguM2MwIDEuMS0uNiAxLjItMi41IDEuMmwtLjMtMWgxLjFjLjcgMCAuOCAwIC44LS4yVjQ4aC0zdjExaC0xVjQ3LjNoNC45Wm0xMy42IDEuMmgtNS43djIuM2MxLjcuOCAzLjkgMiA1IDIuOWwtLjYuOGMtMS0uOC0yLjgtMi00LjQtMi44VjU5aC0xVjQ4LjRoLTUuMnYtLjloMTJ2MS0uMVptOS41IDEuOWMwIDEuNy4zIDMuMi42IDQuNS43LTEuMSAxLjMtMi40IDEuNy0zLjhsMS4xLjNjMCAuMS0uMS4yLS4zLjItLjUgMS41LTEuMiAzLTIuMiA0LjQuNSAxLjMgMSAyIDEuNyAyIC40IDAgLjYtLjYuNy0yLjMuMS4yLjUuNC43LjUtLjIgMi0uNSAyLjctMS40IDIuN3MtMS43LS44LTIuMy0yLjFhMTUgMTUgMCAwIDEtMi4zIDIuMWMtLjItLjItLjQtLjUtLjctLjZsMS0uOGgtMi42djEuNGgtLjh2LTEuM2gtM3YtLjhoM1Y1NkgxMTR2LTMuM2gyLjRWNTJoLTIuOHYtLjdoMi44di0xbDEgLjItLjIuMnYuNmgyLjh2LjdoLTIuOHYuOGgyLjRWNTZoLTIuNHYuN2gyLjh2LjVsMS41LTEuNWEyNiAyNiAwIDAgMS0uOS01LjVoLTcuM3YtLjdoM3YtMS4ySDExNHYtLjdoMi41di0xLjJsMSAuMWMwIC4xIDAgLjItLjIuMnYuOWgyLjV2LjdoLTIuNXYxLjJoMy40bC0uMS0zaDEuMmMwIC4xLS4xLjItLjMuMnYyLjhoNHYuN2gtMy45Wm0tNi44IDN2LjhoMS43di0uOWgtMS43Wm0wIDEuM3YuOGgxLjd2LS44aC0xLjdabTQuMi0uNnYtLjhoLTEuOHYuOGgxLjhabTAgMS40di0uOGgtMS44di44aDEuOFptNC04LjdhMTAgMTAgMCAwIDEgMiAxLjhsLS43LjZhOS41IDkuNSAwIDAgMC0xLjktMmwuNy0uNFoiIHN0eWxlPSJzdHJva2U6I2ZmZjtzdHJva2UtbWl0ZXJsaW1pdDoxMDtzdHJva2Utd2lkdGg6LjJweDtmaWxsOiNmZmYiLz4KPC9zdmc+Cg==';
 const gpURL=c=>'https://play.google.com/store/apps/details?id=com.bazonglearn.twa&hl=zh-TW&referrer='+encodeURIComponent('utm_source=website&utm_medium='+c);
 const gpOK=()=>{try{return !window.BZ_APP&&!IS_IOS&&!GROW_TEST}catch(e){return false}};
 const gpBadge=c=>`<a class="gp-badge" href="${gpURL(c)}" target="_blank" rel="noopener" data-gp="${c}"><img src="${GP_IMG}" alt="Google Play 立即下載" width="202" height="60"></a>`;
-function gpCard(){try{if(!gpOK())return '';return `<section class="gp-card"><div><b>Android App 上架了</b><small>用同一個 Google 帳號登入，進度跟著走。</small></div>${gpBadge('home')}</section>`}catch(e){return ''}}
-/* 付費用戶公告：每台裝置只跳一次；閱讀、遊戲、測驗中不跳 */
-function gpAnn(n){try{if(!gpOK()||!unlocked||rawStore.get('gpAnn',0))return;if(!modal.hidden||document.querySelector('.tq-ov')||['read','games','quiz'].includes(state.view)){if((n||0)<20)setTimeout(()=>gpAnn((n||0)+1),3000);return}
-  rawStore.set('gpAnn',1);gcEvent('gplay-ann','App 上架公告（付費用戶）：顯示');
-  openModal(`${bossPic([genderize('以後，我住進妳的手機裡。'),'App 上架 Google Play'])}<span class="kicker">新消息</span><h2>Android App 上架了</h2>
-   <p>${genderize('妳')}的完整版在 App 也能用，不用另外付費。</p>
-   <ul class="paylist"><li>用<b>同一個 Google 帳號</b>登入，完整版自動開通</li><li>閱讀進度和生字本會同步</li><li>可以設定每日提醒，時間到叫${genderize('妳')}背單字</li></ul>
-   <div class="acts" style="align-items:center">${gpBadge('paid-ann')}<button class="linkbtn" data-close style="align-self:center">之後再說</button></div>`)}catch(e){}}
-(function(){try{const st=document.createElement('style');st.textContent=`.gp-badge{display:inline-block;line-height:0;border-radius:8px;flex:none}.gp-badge img{height:52px;width:auto;display:block}.gp-card{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;padding:16px;border-radius:16px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);text-align:left}.gp-card b{display:block;font-size:16px}.gp-card small{display:block;margin-top:3px;font-size:13.5px;line-height:1.5;color:var(--muted)}.gp-card>div{flex:1 1 170px}`;document.head.appendChild(st);
+function gpCard(){try{if(!gpOK())return '';return `<section class="gp-card"><div><b>App 在 Google 商店上架了</b><small>一個帳號，App 和網頁版都通用，進度跟著走。</small></div>${gpBadge('home')}</section>`}catch(e){return ''}}
+/* 付費用戶公告（2026-12-28 改版）：每台裝置只跳一次；閱讀、遊戲、測驗中不跳。Android 與電腦附下載徽章；iPhone／iPad 說明繼續用網頁版。不含任何價格；App 版不顯示 */
+function gpAnn(n){try{if(window.BZ_APP||GROW_TEST||!unlocked||rawStore.get('gpAnn2',0))return;if(!modal.hidden||document.querySelector('.tq-ov')||['read','games','quiz'].includes(state.view)){if((n||0)<20)setTimeout(()=>gpAnn((n||0)+1),3000);return}
+  rawStore.set('gpAnn2',1);const dl=gpOK();gcEvent('gplay-ann2','Google 商店上架公告（付費用戶）：顯示');
+  openModal(`${bossPic([genderize('以後，我住進妳的手機裡。'),'Google 商店正式上架'])}<span class="kicker">上架公告</span><h2>App 在 Google 商店上架了</h2>
+   <p class="gp-ok"><b>付費會員請放心，所有權益都不受影響。</b>一個付費帳號，App 和網頁版都通用，不用再付一次。</p>
+   <ul class="paylist"><li>${dl?'下載 App 後，用<b>同一個 Google 帳號</b>登入，就會自動開通':'目前只有 Android 版。<b>iPhone 請繼續用網頁版</b>，功能和內容都一樣'}</li><li>閱讀進度和生字本會跟著帳號同步</li><li>習慣用網頁版的話，照原本的方式繼續用就好</li></ul>
+   <div class="acts" style="align-items:center">${dl?gpBadge('paid-ann'):''}<button class="${dl?'linkbtn':'btn'}" data-close style="align-self:center">${dl?'之後再說':'知道了'}</button></div>`)}catch(e){}}
+(function(){try{const st=document.createElement('style');st.textContent=`.gp-ok{margin:0;padding:12px 14px;border-radius:12px;background:var(--soft);color:var(--ink);text-align:left;line-height:1.65}.gp-ok b{display:block;color:var(--wine)}.gp-badge{display:inline-block;line-height:0;border-radius:8px;flex:none}.gp-badge img{height:52px;width:auto;display:block}.gp-card{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;padding:16px;border-radius:16px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);text-align:left}.gp-card b{display:block;font-size:16px}.gp-card small{display:block;margin-top:3px;font-size:13.5px;line-height:1.5;color:var(--muted)}.gp-card>div{flex:1 1 170px}`;document.head.appendChild(st);
   document.addEventListener('click',e=>{const t=e.target&&e.target.closest&&e.target.closest('[data-gp]');if(t)gcEvent('gplay-click-'+t.dataset.gp,'Google Play 徽章：點擊')},true);
   setTimeout(()=>gpAnn(0),7000)}catch(e){}})();
 /* GPLAY_MOD_END */
@@ -3156,7 +3179,7 @@ document.addEventListener('click',e=>{
   if(t.hasAttribute('data-qimg')){cardImg++;updCardPrev();return}
   if(t.hasAttribute('data-copyshare')){copyShare();return}
   if(t.hasAttribute('data-nativeshare')){nativeShare();return}
-  if(t.hasAttribute('data-typepick')){openTypePicker(false);return}
+  if(t.hasAttribute('data-typepick')){if(unlocked&&!lvlAsked())openLevelAsk(false);else openTypePicker(false);return}
   if(t.dataset.calnav){calOff=Math.min(0,calOff+(+t.dataset.calnav));renderStats();return}
   if(t.hasAttribute('data-qstart')){gmStart('quiz');return}
   if(t.hasAttribute('data-quiz')){qz=null;go('quiz');return}
@@ -3558,8 +3581,8 @@ setTimeout(()=>{try{if(GROW_TEST)return;const day=dkey(),L=rawStore.get('srcL',n
   ['pointerdown','keydown','scroll','touchstart'].forEach(ev=>addEventListener(ev,()=>{lastAct=Date.now()},{passive:true,capture:true}));
   document.addEventListener('click',e=>{const t=e.target&&e.target.closest&&e.target.closest('[data-gopen]');if(t)gmId=String(t.dataset.gopen).replace(/[^a-z0-9_-]/gi,'').slice(0,20)},true);
   const kc=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))>>>0;return h.toString(36).slice(0,5)};
-  const CTA=[['data-subpay','sy'],['data-pay','py'],['data-subplans','sp'],['data-subyear','sp'],['data-plans','pl'],['data-lcdbuy','cd'],['data-buyinfo','bi'],['data-unlock','ul'],['data-loyalpay','ly'],['data-loyalopen','lo'],['data-xmaspay','xm'],['data-xmasgroup','xg'],['data-xmascd','xc']];
-  document.addEventListener('click',e=>{try{const el=e.target&&e.target.closest&&e.target.closest('[data-subpay],[data-pay],[data-subplans],[data-subyear],[data-plans],[data-lcdbuy],[data-buyinfo],[data-unlock],[data-loyalpay],[data-loyalopen],[data-xmaspay],[data-xmasgroup],[data-xmascd]');if(!el)return;const b=(CTA.find(x=>el.hasAttribute(x[0]))||['','x'])[1];
+  const CTA=[['data-subpay','sy'],['data-pay','py'],['data-subplans','sp'],['data-subyear','sp'],['data-plans','pl'],['data-lcdbuy','cd'],['data-buyinfo','bi'],['data-unlock','ul'],['data-loyalpay','ly'],['data-loyalopen','lo'],['data-xmaspay','xm'],['data-xmasgroup','xg'],['data-xmascd','xc'],['data-lpcd','lc']];
+  document.addEventListener('click',e=>{try{const el=e.target&&e.target.closest&&e.target.closest('[data-subpay],[data-pay],[data-subplans],[data-subyear],[data-plans],[data-lcdbuy],[data-buyinfo],[data-unlock],[data-loyalpay],[data-loyalopen],[data-xmaspay],[data-xmasgroup],[data-xmascd],[data-lpcd]');if(!el)return;const b=(CTA.find(x=>el.hasAttribute(x[0]))||['','x'])[1];
     let m='page';const mo=document.getElementById('modal');if(mo&&!mo.hidden&&mo.contains(el)){const kk=mo.querySelector('.kicker');m=kk?kc(kk.textContent.trim()):mo.querySelector('.loyal-box')?'offer':'modal'}add(('cta:'+ctx()+':'+m+':'+b).slice(0,40),0,1)}catch(x){}},true);
   const flush=()=>{const k=Object.keys(acc);if(!k.length)return;const items={};k.slice(0,20).forEach(x=>{items[x]=acc[x]});acc={};
     try{fetch(SB_URL+'/rest/v1/rpc/usage_add',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+SB_KEY},body:JSON.stringify({p_vid:vidOf(),p_paid:!!unlocked,p_items:items})}).catch(()=>{})}catch(e){}};
@@ -4062,7 +4085,7 @@ function devProfile(){let first=dkey(),reads=0;
 /* ---------- 進度雲端同步（2026-11-18）：登入後把閱讀進度、生字本、遊戲紀錄存到帳號 ----------
    iPhone 的主畫面圖示、Safari、Chrome、Android App 各自存資料；登入同一個帳號就會自動合併、同步。
    付費權限、推播、裝置碼、來源追蹤等不同步（這些跟裝置綁定，或由伺服器另外管理）。 */
-const PG_DENY=/^(lifeShown|lpAnn|gpAnn|unlock|unlock2|unlockMeta|paidMeta|payTry|payQ|gpass|legacyKey|pendingCode|pendingPay|paytest|devid|devLimit|needLogin|needLoginDay|paidSeen|gpPend|push|pushEp|pushIdx|exam|offT|offAt|appInst|appDay|src1|srcL|srcSent|srcQ|fbReg|inv|cbGift|ref|refDone|movedTo|mvDone|mvSeen|a2hsNew|a2hsHide|prompted|lifeAnn|lifeAnnDay|lastOrder|subui|subNudgeDay|vid|hitDay|who_.*|__.*)$/;
+const PG_DENY=/^(lifeShown|lpAnn|lpCdHide|gpAnn2|gpAnn|unlock|unlock2|unlockMeta|paidMeta|payTry|payQ|gpass|legacyKey|pendingCode|pendingPay|paytest|devid|devLimit|needLogin|needLoginDay|paidSeen|gpPend|push|pushEp|pushIdx|exam|offT|offAt|appInst|appDay|src1|srcL|srcSent|srcQ|fbReg|inv|cbGift|ref|refDone|movedTo|mvDone|mvSeen|a2hsNew|a2hsHide|prompted|lifeAnn|lifeAnnDay|lastOrder|subui|subNudgeDay|vid|hitDay|who_.*|__.*)$/;
 /* 這些資料兩邊合併（聯集／取最大），不會因為另一台比較新就蓋掉 */
 const PG_UNION=/(^|\.)(read|days|quiz|coll|seenCounts|gnDays|gmXP|cramGrad|gmBest\..*)$/;
 const pgOK=k=>!PG_DENY.test(k);
@@ -4120,8 +4143,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-pgnow]');i
    11/19 決定暫時只賣年票（月票畫面保留但不再有入口）。綠界一般信用卡一次付清，不自動扣款。主畫面推年票（顯示比月票省幾 %），月票要按「看月票方案」才看得到價格。
    提早續買，天數接在目前到期日之後。到期前 7 天提醒續買。 */
 (()=>{try{if(/[?&]subui=1/.test(location.search))rawStore.set('subui',1);if(/[?&]subui=0/.test(location.search))rawStore.set('subui',0)}catch(e){}})();
-/* 2026-12-26 一年期全部停賣，改成終身版：定價 899；慶祝 App 上架特價 399 到 1/4（價格與起訖以後台 shop_cfg 為準，這裡是連不到後台時的預設值） */
-const LP={price:899,promo:399,start:Date.parse('2026-12-29T00:00:00+08:00'),end:Date.parse('2027-01-04T23:59:59+08:00')};
+/* 2026-12-26 一年期全部停賣，改成終身版：定價 899；上架特價的價格與起訖都看後台 shop_cfg */
+/* 2026-12-28 特價何時開賣由後台 shop_cfg 決定（promo_start／promo_end 沒填＝沒有特價），網頁不寫死日期 */
+const LP={price:899,promo:0,start:0,end:0};
 const lifePromo=()=>{try{const n=Date.now();return LP.promo>0&&LP.promo<LP.price&&n>=LP.start&&n<=LP.end}catch(e){return false}};
 const lifeEndMD=()=>{const d=new Date(LP.end+8*3600e3);return (d.getUTCMonth()+1)+'/'+d.getUTCDate()};
 const lifeDays=()=>Math.max(1,Math.ceil((LP.end-Date.now())/864e5));
@@ -4215,12 +4239,12 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
   try{if(await paidLoadCache()){loadTrack(track);render()}}catch(e){}
   if(hasSbHint()||PAID_NO||PAYGO)syncAccount().then(()=>{invSync();srcSync()}).catch(()=>{});
   if(DEL_Q){try{history.replaceState(null,'',location.pathname)}catch(e){}setTimeout(async()=>{try{await sbInit()}catch(e){}delAcctOpen()},700)}
-  setTimeout(()=>{if(window.__mvWait)return;/* 舊網址：不管帶什麼參數進來都先轉到新網址 */if(IS_OLD&&MIGRATE_MODE>=2&&!MV_FORCE){if(rawStore.get('movedTo',0)||!mvHasData())location.replace(MV_NEW+mvQS());else mvGo();return}if(TQ_Q){try{history.replaceState(null,'',location.pathname)}catch(e){}if(firstVisit)rawStore.set('tour1',0);go('games');setTimeout(TQ_open,300);return}if(GROW_Q){try{history.replaceState(null,'',location.pathname)}catch(e){}if(firstVisit)rawStore.set('tour1',0);go('games');setTimeout(qbStart,300);return}if(DL){try{history.replaceState(null,'',location.pathname)}catch(e){}if(byId[DL.s]){if(DL.m&&!isLocked(byId[DL.s])&&canRead(DL.s)){noteRead(DL.s);go('read',{id:DL.s,mode:DL.m,from:'list'})}else go('intro',{id:DL.s,from:'list'})}if(firstVisit){rawStore.set('tour1',0)}return}if(mvStartup())return;if(firstVisit){checkNew();if(AD_LAND)rawStore.set('tour1',0);else openTypePicker(true)}else if(QUIET()){}else if(!announce()&&!checkNew()&&!cramExplain()&&!gameNews()&&!lastChance()&&!dailyQuote())dailyPrompt()},500)})();
+  setTimeout(()=>{if(window.__mvWait)return;/* 舊網址：不管帶什麼參數進來都先轉到新網址 */if(IS_OLD&&MIGRATE_MODE>=2&&!MV_FORCE){if(rawStore.get('movedTo',0)||!mvHasData())location.replace(MV_NEW+mvQS());else mvGo();return}if(TQ_Q){try{history.replaceState(null,'',location.pathname)}catch(e){}if(firstVisit)rawStore.set('tour1',0);go('games');setTimeout(TQ_open,300);return}if(GROW_Q){try{history.replaceState(null,'',location.pathname)}catch(e){}if(firstVisit)rawStore.set('tour1',0);go('games');setTimeout(qbStart,300);return}if(DL){try{history.replaceState(null,'',location.pathname)}catch(e){}if(byId[DL.s]){if(DL.m&&!isLocked(byId[DL.s])&&canRead(DL.s)){noteRead(DL.s);go('read',{id:DL.s,mode:DL.m,from:'list'})}else go('intro',{id:DL.s,from:'list'})}if(firstVisit){rawStore.set('tour1',0)}return}if(mvStartup())return;if(firstVisit){checkNew();if(AD_LAND)rawStore.set('tour1',0);else openLevelAsk(true)}else if(QUIET()){}else if(!announce()&&!checkNew()&&!cramExplain()&&!gameNews()&&!lastChance()&&!dailyQuote())dailyPrompt()},500)})();
 })();
 });
 </script>
 
-<script>(function(){var V='20261227e',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261228b',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
