@@ -3965,7 +3965,7 @@ async function gpUnlock(){let k=null;for(let i=0;i<3&&!(k&&(k.ok||k.err==='devic
 const GP_ERR={pending:'付款還在處理中。Google 確認收款後，重新打開 App 就會自動開通。',refunded:'這筆購買已經退款，無法恢復。',canceled:'這筆購買已經取消。',login:'登入已過期，請重新登入後再試。'};
 function gpMsgModal(r){const other=r.err==='other_account';
   openModal(`<span class="kicker" data-appok="1">Google Play</span><h2>${other?'這筆購買屬於另一個帳號':r.err==='pending'?'等待付款完成':'還沒完成開通'}</h2>
-   <p data-appok="1">${other?`完整版已經開通在帳號 <b>${esc(r.hint||'')}</b>，請先登出，再改用那個帳號登入。`:GP_ERR[r.err]||'如果 Google 已經扣款，請不用重複付款。稍後按「恢復購買」，或重新打開 App，就會自動開通。'}</p>
+   <p data-appok="1">${other?`完整版已經開通在帳號 <b>${esc(r.hint||'')}</b>，請先到右上角「帳號」登出，再改用那個帳號登入。不用重複付款。`:GP_ERR[r.err]||'如果 Google 已經扣款，請不用重複付款。稍後按「恢復購買」，或重新打開 App，就會自動開通。'}</p>
    <div class="acts">${other||r.err==='pending'?'':'<button class="btn" data-gprestore>恢復購買</button>'}<button class="btn ghost" data-close>知道了</button></div>
    <p class="pricenote" data-appok="1" style="margin:0">需要協助請寄信到 ${REPORT_EMAIL}</p>`)}
 /* quiet：開啟 App 時自動檢查，找不到或失敗都不打擾 */
@@ -3975,7 +3975,7 @@ async function gpRestore(quiet){if(GPB.busy||!GPB.svc||!sbUser||unlocked)return 
     if(!p){if(!quiet)toast(L?'這個 Google Play 帳號沒有購買紀錄':'無法連線 Google Play，請稍後再試');return false}
     const r=await gpVerify(p.purchaseToken);
     if(r.ok){if(await gpUnlock()){gcEvent('play-restore','Google Play 恢復購買');unlockedModal();return true}if(modal.hidden&&!quiet)gpMsgModal({err:''});return false}
-    if(!quiet)gpMsgModal(r);return false}
+    if(!quiet||quiet==='owned'){gpMsgModal(r);return 'msg'}return false}
   finally{GPB.busy=false}}
 async function gpBuy(btn){if(GPB.busy||!gpCan()||!sbUser)return;GPB.busy=true;const t=btn.textContent;btn.disabled=true;btn.textContent='開啟 Google Play…';let retry=false;
   try{const q=new PaymentRequest([{supportedMethods:GPB.PM,data:{sku:GPB.SKU}}],{total:{label:'完整版',amount:{currency:GPB.item.price.currency,value:GPB.item.price.value}}});
@@ -3985,9 +3985,9 @@ async function gpBuy(btn){if(GPB.busy||!gpCan()||!sbUser)return;GPB.busy=true;co
     try{await res.complete('success')}catch(e){}
     if(r.ok&&await gpUnlock()){gcEvent(r.test?'play-paid-test':'play-paid','Google Play 付款成功');unlockedModal()}
     else if(r.ok){if(!document.querySelector('[data-devkick]'))gpMsgModal({err:''})}else gpMsgModal(r)
-  }catch(e){if(e&&e.name==='AbortError')toast('沒有完成付款');else toast('無法開啟 Google Play 結帳，請稍後再試');retry=true}
+  }catch(e){retry=e&&e.name==='AbortError'?'沒有完成付款':'無法開啟 Google Play 結帳，請稍後再試'}
   finally{GPB.busy=false;btn.disabled=false;btn.textContent=t}
-  if(retry)gpRestore(true)}
+  if(retry&&!await gpRestore('owned'))toast(retry)}
 function gpOldModal(extra){openModal(`<span class="kicker">${ICON.lock} 完整版內容</span><h2>這是完整版篇章</h2>
    <p>已開通完整版的帳號，登入後就能閱讀全部故事，也能使用語音朗讀和遊戲間。</p>${extra||''}
    <div class="acts">${sbUser?'':`<button class="btn" data-sblogin${extra?' data-gppend':''}>用 Google 帳號登入</button>`}<button class="${sbUser?'btn':'btn ghost'}" data-close>先讀免費故事</button></div>${gpDiagHtml()}`)}
@@ -4247,7 +4247,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261228d',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261228e',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
