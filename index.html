@@ -2087,8 +2087,13 @@ function gpCard(){try{if(adFlow())return '<p class="gp-txt">網頁、App 都能�
 if(window.BZ_APP)try{rawStore.set('usedApp',1)}catch(e){}
 const adFlow=()=>{try{if(window.BZ_APP||GROW_TEST||unlocked||gamePass||rawStore.get('paidSeen',0))return false;return ['srcL','src1'].some(k=>{const x=rawStore.get(k,null);return !!(x&&x.src==='meta'&&x.camp)})}catch(e){return false}};
 function adEndCard(s){try{if(!acctReady()||xmasOn()||loyalOn())return '';const nx=byId[s.id+1],P=lifePromo();
-  return `<section class="gp-end ad-end" data-adend><span class="kicker">${P?'慶祝 App 上架・只到 '+lifeEndMD():'全功能・一次付清'}</span><h3>${genderize('後面的故事，妳捨得不看？')}</h3><p>全部 ${TOTAL_N()} 篇故事、語音朗讀、單字遊戲都能用。<br>一次付清，永久使用。</p><div class="ad-price">${lifeWas()}<b>NT$${SUB.year.price}</b></div><button class="btn" data-subplans data-adbuy>解鎖全部故事</button>${nx?`<button class="btn ghost" data-go-intro="${nx.id}" data-adnext>先看下一篇</button>`:''}<small class="ad-note">付費帳號，網頁和 App 通用</small></section>`}catch(e){return ''}}
+  return `<section class="gp-end ad-end" data-adend><span class="kicker">${P?'慶祝 App 上架・只到 '+lifeEndMD():'全功能・一次付清'}</span><h3>${genderize('後面的故事，妳捨得不看？')}</h3><p>全部 ${TOTAL_N()} 篇故事，<br>語音朗讀、單字遊戲都能用。<br>一次付清，永久使用。</p><div class="ad-price">${LP.ok?`${lifeWas()}<b>NT$${SUB.year.price}</b>`:'<b>&nbsp;</b>'}</div><button class="btn" data-subplans data-adbuy>解鎖全部故事</button>${nx?`<button class="btn ghost" data-go-intro="${nx.id}" data-adnext>先看下一篇</button>`:''}<small class="ad-note">付費帳號，網頁和 App 通用</small></section>`}catch(e){return ''}}
 const gpTextLink=c=>isAnd()?`<p class="gp-txt">習慣用 Google Play 付款？<a href="${gpURL(c)}" target="_blank" rel="noopener" data-gp="${c}">下載 App 購買</a></p>`:'';
+/* 2026-12-29 廣告直接進故事頁時，畫面比後台價格先畫好：價格載入或特價開始／結束後，就地更新，不重畫整頁（不影響閱讀位置） */
+function lpSync(){try{if(window.BZ_APP)return;const now=SUB.year.price,old=lpSync.p||499,key=now+':'+lifePromo()+':'+(LP.ok||0)+':'+acctReady()+':'+xmasOn()+':'+loyalOn();lpSync.p=now;
+  if(old!==now){const w=document.createTreeWalker(app,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){if(!/特價|NT\$/.test(n.nodeValue))continue;n.nodeValue=n.nodeValue.replace(new RegExp('(NT\\$|特價 )'+old+'(?!\\d)','g'),(m,a)=>a+now)}app.querySelectorAll('[data-price="'+old+'"]').forEach(b=>{b.dataset.price=now})}
+  const sl=document.querySelector('[data-adslot]');if(sl&&sl.dataset.k!==key){const st=byId[Number(sl.dataset.adslot)];if(st){sl.innerHTML=adFlow()?adEndCard(st):'';sl.dataset.k=key}}}catch(e){}}
+setInterval(lpSync,1500);
 /* 內建瀏覽器按「用 Chrome／Safari 開啟」帶 buy=1：到外部瀏覽器後直接打開付款頁 */
 (function(){try{const q=new URLSearchParams(location.search);if(!q.has('buy')||INAPP)return;q.delete('buy');const t=q.toString();history.replaceState(history.state,'',location.pathname+(t?'?'+t:'')+location.hash);if(window.BZ_APP)return;gcEvent('adbuy-arrive','外部瀏覽器：帶著付款意願進站');let n=0;
   (function go(){if(n++>40||unlocked||gamePass)return;if(!acctReady()||!document.querySelector('.view')||!LP.end&&n<12)return setTimeout(go,400);closeModal();openSubPlans()})()}catch(e){}})();
@@ -2102,7 +2107,7 @@ const crossLine=()=>window.BZ_APP?'':'<p class="cross-line">一個付費帳號�
    按「繼續用網頁看」或小條的 ×，當天不再出現；按過下載，7 天不再出現。付費用戶與 App 版不顯示 */
 const isAnd=()=>gpOK()&&/Android/i.test(navigator.userAgent);
 const endAppOn=()=>{try{return isAnd()&&!adFlow()&&!unlocked&&!gamePass&&rawStore.get('gpWebDay','')!==dkey()&&Date.now()-rawStore.get('gpDlAt',0)>7*864e5}catch(e){return false}};
-function endCard(s){try{if(adFlow())return adEndCard(s);if(!endAppOn())return isAnd()?'':lifePromoBanner();const nx=byId[s.id+1];
+function endCard(s){try{if(adFlow())return '<div data-adslot="'+s.id+'" style="display:contents">'+adEndCard(s)+'</div>';if(!endAppOn())return isAnd()?'':lifePromoBanner();const nx=byId[s.id+1];
   return `<section class="gp-end" data-gpend><span class="kicker">Google 商店正式上架</span><h3>${genderize('下一篇，到 App 裡等妳')}</h3><p>點一下桌面圖示就能接著讀，不用再找網址。<br>免費下載，登入同一個帳號，進度跟著走。</p>${gpBadge('readend')}<button class="btn ghost" data-gpweb ${nx?`data-nx="${nx.id}"`:''}>繼續用網頁看</button></section>`}catch(e){return ''}}
 /* 付費用戶公告（2026-12-28 改版）：每台裝置只跳一次；閱讀、遊戲、測驗中不跳。Android 與電腦附下載徽章；iPhone／iPad 說明繼續用網頁版。不含任何價格；App 版不顯示 */
 function gpAnn(n){try{if(window.BZ_APP||GROW_TEST||!unlocked||rawStore.get('gpAnn2',0)||rawStore.get('usedApp',0))return;{const pd=rawStore.get('paidDay','');if(pd&&(pd===dkey()||IS_IOS))return}if(!modal.hidden||document.querySelector('.tq-ov')||['read','games','quiz'].includes(state.view)){if((n||0)<20)setTimeout(()=>gpAnn((n||0)+1),3000);return}
@@ -4199,7 +4204,7 @@ const lifeEndMD=()=>{const d=new Date(LP.end+8*3600e3);return (d.getUTCMonth()+1
 const lifeDays=()=>Math.max(1,Math.ceil((LP.end-Date.now())/864e5));
 const WEB_ORIG=899;/* 2026-12-28 使用者：網站寫「特價 499、原價 899 畫線」；收款金額仍以後台 shop_cfg 為準 */
 const lifeWas=()=>SUB.year.price<WEB_ORIG?`<s class="was-s">原價 NT$${WEB_ORIG}</s>`:'';
-async function lifeLoad(){try{const d=await fetch(SB_URL+'/rest/v1/rpc/life_info',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+SB_KEY},body:'{}'}).then(x=>x.ok?x.json():null);if(!d||!d.price)return;LP.price=Number(d.price)||499;LP.promo=Number(d.promo)||0;LP.start=d.start?Date.parse(d.start):0;LP.end=d.end?Date.parse(d.end):0}catch(e){}}
+async function lifeLoad(){try{const d=await fetch(SB_URL+'/rest/v1/rpc/life_info',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+SB_KEY},body:'{}'}).then(x=>x.ok?x.json():null);if(!d||!d.price)return;LP.price=Number(d.price)||499;LP.promo=Number(d.promo)||0;LP.start=d.start?Date.parse(d.start):0;LP.end=d.end?Date.parse(d.end):0}catch(e){}finally{LP.ok=1;try{lpSync()}catch(e){}}}
 const SUB={year:{get price(){return lifePromo()?LP.promo:LP.price},get orig(){return LP.price},name:'終身版',plan:'life'},month:{price:89,orig:129,name:'月票',days:30,bonus:15,plan:'pass_month'}};
 const subSave=()=>Math.round((1-SUB.year.price/(SUB.month.price*12))*100);   /* 年票比買 12 張月票省幾 %（同為試營運價） */
 const subPerMonth=()=>Math.round(SUB.year.price/12);
@@ -4294,7 +4299,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261229a',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261229b',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
