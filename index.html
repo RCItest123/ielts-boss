@@ -2047,7 +2047,7 @@ async function xmasGifts(fromPay){try{await sbInit()}catch(e){toast('無法連�
 /* LIFE_PROMO_MOD 2026-12-26 慶祝 App 上架：終身版特價（只給網頁版免費用戶；聖誕期間、限時優惠倒數中不顯示；App 版不顯示） */
 const acctReady=()=>!hasSbHint()||!!window.__acctDone||performance.now()>12000;
 const lifePromoShow=()=>{try{/* 付費過的裝置（登出也算）一律看不到特價；有登入紀錄的先等帳號權限載入完再判斷 */return lifePromo()&&!unlocked&&!gamePass&&!rawStore.get('paidSeen',0)&&acctReady()&&!window.BZ_APP&&!GROW_TEST&&!xmasOn()&&!loyalOn()}catch(e){return false}};
-function lifePromoBanner(){try{if(!lifePromoShow())return '';return `<button class="lp-banner" data-subplans data-lpbanner><span class="lp-tag">慶祝 App 上架 Google Play</span><b class="lp-big">終身版 <em>NT$${LP.promo}</em></b><small>${lifeWas()}　特價只到 ${lifeEndMD()}，還剩 ${lifeDays()} 天</small><span class="lp-cta">立刻看看</span></button>`}catch(e){return ''}}
+function lifePromoBanner(){try{if(!lifePromoShow())return '';return `<button class="lp-banner" data-subplans data-lpbanner><span class="lp-tag">慶祝 App 上架 Google Play</span><b class="lp-big">終身版 <em>NT$${LP.promo}</em></b><small>${lifeWas()}　特價只到 ${lifeEndMD()}${/\//.test(lifeEndMD())?'，還剩 '+lifeDays()+' 天':''}</small><span class="lp-cta">立刻看看</span></button>`}catch(e){return ''}}
 /* 每台裝置只跳一次；閱讀、遊戲、測驗中不跳 */
 function lifePromoAnn(n){try{if(!lifePromoShow()||payWaitOn()||rawStore.get('lpAnn',0))return;if(!modal.hidden||(adFlow()&&!Object.keys(readSet).length)||document.querySelector('.tq-ov')||['read','games','quiz'].includes(state.view)){if((n||0)<20)setTimeout(()=>lifePromoAnn((n||0)+1),3000);return}
   rawStore.set('lpAnn',1);gcEvent('lifepromo-ann','上架特價公告：顯示');
@@ -3989,8 +3989,7 @@ const gpCan=()=>gpReady()&&!unlocked&&!GPB.info.life;
 const gpWait=ms=>new Promise(r=>setTimeout(r,ms));
 function gpMoney(p){const v=Number(p.value);if(p.currency==='TWD')return (v%1?v:Math.round(v))+' 元';try{return new Intl.NumberFormat(undefined,{style:'currency',currency:p.currency}).format(v)}catch(e){return p.currency+' '+p.value}}
 function gpPriceHtml(){const p=GPB.item.price,i=GPB.info,end=i.promo_end?Date.parse(i.promo_end):0;
-  if(end>Date.now()){const md=t=>new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Taipei',month:'numeric',day:'numeric'}).format(new Date(t));
-    return `<span class="gpb-promo">上架Google商店限時特價，只到 ${md(end-60000)}</span><b>${gpMoney(p)}</b>`}
+  if(end>Date.now()){return `<span class="gpb-promo">上架Google商店限時特價，只到 ${promoMD(end)}</span><b>${gpMoney(p)}</b>`}
   return `<b>${gpMoney(p)}</b>`}
 async function gpInfo(){try{await sbInit();const {data}=await sb.rpc('app_buy_info');if(data)GPB.info=data}catch(e){}return GPB.info}
 /* 剛開 App 時結帳服務可能還沒連上，失敗會重試；GPB.diag 只給測試帳號看 */
@@ -4203,8 +4202,12 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-pgnow]');i
 /* 2026-12-28 特價何時開賣由後台 shop_cfg 決定（promo_start／promo_end 沒填＝沒有特價），網頁不寫死日期 */
 const LP={price:499,promo:0,start:0,end:0};
 const lifePromo=()=>{try{const n=Date.now();return LP.promo>0&&LP.promo<LP.price&&n>=LP.start&&n<=LP.end}catch(e){return false}};
-const lifeEndMD=()=>{const d=new Date(LP.end+8*3600e3);return (d.getUTCMonth()+1)+'/'+d.getUTCDate()};
-const lifeDays=()=>Math.max(1,Math.ceil((LP.end-Date.now())/864e5));
+/* 2026-12-31 後台可以多開到隔天凌晨（例如 1/5 01:00）：對外日期仍寫前一天（1/4），過了午夜改寫「凌晨 1:00」 */
+const twHM=t=>{const d=new Date(t+8*3600e3);return [d.getUTCMonth()+1,d.getUTCDate(),d.getUTCHours(),d.getUTCMinutes()]};
+const promoPub=e=>{const h=twHM(e);return h[2]<4?e-(h[2]*60+h[3])*6e4-1e3-(e%6e4):e};/* 對外截止時間 */
+const promoMD=e=>{const p=promoPub(e),h=twHM(Date.now()>p&&p<e?e:p);return Date.now()>p&&p<e?'凌晨 '+h[2]+':'+String(h[3]).padStart(2,'0'):h[0]+'/'+h[1]};
+const lifeEndMD=()=>promoMD(LP.end);
+const lifeDays=()=>Math.max(1,Math.ceil((promoPub(LP.end)-Date.now())/864e5));
 const WEB_ORIG=899;/* 2026-12-28 使用者：網站寫「特價 499、原價 899 畫線」；收款金額仍以後台 shop_cfg 為準 */
 const lifeWas=()=>SUB.year.price<WEB_ORIG?`<s class="was-s">原價 NT$${WEB_ORIG}</s>`:'';
 async function lifeLoad(){try{const d=await fetch(SB_URL+'/rest/v1/rpc/life_info',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+SB_KEY},body:'{}'}).then(x=>x.ok?x.json():null);if(!d||!d.price)return;LP.price=Number(d.price)||499;LP.promo=Number(d.promo)||0;LP.start=d.start?Date.parse(d.start):0;LP.end=d.end?Date.parse(d.end):0}catch(e){}finally{LP.ok=1;try{lpSync()}catch(e){}}}
@@ -4231,7 +4234,7 @@ function openSubPlans(){/* 2026-12-09 App 版不販售：任何路徑開方案�
       <span class="sub-badge">${lifePromo()?'慶祝 App 上架・特價只到 '+lifeEndMD():'全功能・終身無限讀到飽'}</span>
       <div class="sub-name">終身版（一次付清）<small>${lifePromo()?'上架特價':'特價'}</small></div>
       <div class="sub-price">${lifeWas()}<b>NT$${SUB.year.price}</b></div>
-      <div class="sub-sub">${lifePromo()?'還剩 '+lifeDays()+' 天，'+'只到 '+lifeEndMD()+' 23:59':'買一次就好，之後不用續約'}</div>
+      <div class="sub-sub">${lifePromo()?(/\//.test(lifeEndMD())?'還剩 '+lifeDays()+' 天，':'')+'只到 '+lifeEndMD()+(/\//.test(lifeEndMD())?' 23:59':''):'買一次就好，之後不用續約'}</div>
      <ul class="sub-feat">${SUB_FEAT_F().map(f=>`<li>${f}</li>`).join('')}</ul>
    </div>
    <button class="btn" data-subpay="year" data-price="${SUB.year.price}">購買終身版・特價 NT$${SUB.year.price}</button>
@@ -4302,7 +4305,7 @@ document.addEventListener('visibilitychange',()=>{document.title=document.hidden
 });
 </script>
 
-<script>(function(){var V='20261230a',K='bzUpd',last=0,hid=0,pend='';
+<script>(function(){var V='20261231a',K='bzUpd',last=0,hid=0,pend='';
 function go(){try{sessionStorage.setItem(K,pend)}catch(e){}location.reload()}
 function bar(){if(document.getElementById('bzupd'))return;var d=document.createElement('div');d.id='bzupd';d.setAttribute('role','status');d.innerHTML='<span>網站有新版本</span><button type="button">更新</button>';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;display:flex;align-items:center;gap:12px;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1f22;color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3)';
